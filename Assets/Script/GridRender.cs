@@ -7,6 +7,8 @@ public class GridRender : MonoBehaviour
 
     private SpriteRenderer[,] renderers;
 
+  
+
     void Start()
     {
         renderers = new SpriteRenderer[gridManager.Width, gridManager.Height];
@@ -25,7 +27,7 @@ public class GridRender : MonoBehaviour
         }
     }
 
-    void LateUpdate()
+    /*void LateUpdate()
     {
         for (int x = 0; x < gridManager.Width; x++)
         {
@@ -40,9 +42,10 @@ public class GridRender : MonoBehaviour
     {
         return type switch
         {
+            CellType.FallingBlock => Color.green,
             CellType.Sand => Color.yellow,
             CellType.Solid => Color.blue,
             _ => Color.clear
         };
-    }
+    }*/
 }

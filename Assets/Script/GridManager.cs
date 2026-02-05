@@ -4,8 +4,8 @@ public class GridManager : MonoBehaviour
 {
     #region Grid Settings
     [Header("Grid Settings")]
-    [SerializeField] private int gridWidth = 40;
-    [SerializeField] private int gridHeight = 80;
+    [SerializeField] private int gridWidth = 38;
+    [SerializeField] private int gridHeight = 73;
     [SerializeField] private float cellSize = 0.1f;
     [SerializeField] private Transform playfield;
     #endregion

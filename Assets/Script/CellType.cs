@@ -4,6 +4,6 @@ public enum CellType
     Empty,
     Sand,
     Solid,
-    Fallingblock
+    FallingBlock
 }
 
