@@ -19,12 +19,14 @@ public class GridManager : MonoBehaviour
     #region Grid Data
     private CellType[,] grid;
     private bool[,] updatedThisFrame;
+    private Color32[] colorData; // Color32 is faster for textures than Color
     #endregion
 
     #region Public Properties
     public int Width => gridWidth;
     public int Height => gridHeight;
     public float CellSize => cellSize;
+    public Color32[] GetColorData() => colorData;
     #endregion
 
     #region Unity Lifecycle
@@ -39,14 +41,10 @@ public class GridManager : MonoBehaviour
     private void InitializeGrid()
     {
         grid = new CellType[gridWidth, gridHeight];
+        colorData = new Color32[gridWidth * gridHeight]; // Flat array for the texture
 
-        for (int x = 0; x < gridWidth; x++)
-        {
-            for (int y = 0; y < gridHeight; y++)
-            {
-                grid[x, y] = CellType.Empty;
-            }
-        }
+        for (int i = 0; i < colorData.Length; i++)
+            colorData[i] = new Color32(0, 0, 0, 0); // Transparent
     }
 
     private void InitializeSimulationBuffer()
@@ -70,12 +68,17 @@ public class GridManager : MonoBehaviour
         return grid[x, y];
     }
 
-    public void SetCell(int x, int y, CellType type)
+    public void SetCell(int x, int y, CellType type, Color32 color)
     {
-        if (!IsInsideGrid(x, y))
-            return;
-
+        if (!IsInsideGrid(x, y)) return;
         grid[x, y] = type;
+        // Map 2D (x,y) to 1D index: (y * width) + x
+        colorData[y * gridWidth + x] = color;
+    }
+    public Color32 GetCellColor(int x, int y)
+    {
+        if (!IsInsideGrid(x, y)) return new Color32(0, 0, 0, 0);
+        return colorData[y * gridWidth + x];
     }
 
     public bool IsEmpty(int x, int y)

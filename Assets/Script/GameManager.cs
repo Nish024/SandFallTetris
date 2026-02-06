@@ -1,13 +1,18 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
+    // Change this line to match the rest of the script
+    private List<Vector2Int> lastOccupiedCells = new List<Vector2Int>();
 
     [Header("References")]
     [SerializeField] private GridManager grid;
+    [SerializeField] private TextureGridRenderer textureRenderer;
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject[] tetrominoPrefabs;
+
 
     [Header("Movement Settings")]
     [SerializeField] private float gravitySpeed = 1.5f;
@@ -30,7 +35,6 @@ public class GameManager : MonoBehaviour
         HandleInput();
         ApplyGravity();
 
-        // Smooth visual follow
         activeTetromino.transform.position = Vector3.Lerp(
             activeTetromino.transform.position,
             targetWorldPos,
@@ -38,6 +42,9 @@ public class GameManager : MonoBehaviour
         );
 
         UpdateGridVisuals();
+
+        // Push all changes to the texture at the end of the frame
+        textureRenderer.UpdateTexture(); ;
     }
 
     private void HandleInput()
@@ -129,13 +136,25 @@ public class GameManager : MonoBehaviour
 
         foreach (Vector2Int offset in activeTetromino.blockOffsets)
         {
-            int x = baseGridPos.x + offset.x;
-            int y = baseGridPos.y + offset.y;
+            int centerX = baseGridPos.x + offset.x;
+            int centerY = baseGridPos.y + offset.y;
 
-            // Bounds & Occupancy
-            if (x < 0 || x >= grid.Width || y < 0) return true;
-            if (grid.GetCell(x, y) != CellType.Empty && grid.GetCell(x, y) != CellType.FallingBlock)
-                return true;
+            // Check the same 3x3 area we use for drawing!
+            for (int x = -1; x <= 1; x++)
+            {
+                for (int y = -1; y <= 1; y++)
+                {
+                    int targetX = centerX + x;
+                    int targetY = centerY + y;
+
+                    // If ANY part of the 3x3 block hits a wall or sand, it's a collision
+                    if (targetX < 0 || targetX >= grid.Width || targetY < 0) return true;
+
+                    if (grid.GetCell(targetX, targetY) != CellType.Empty &&
+                        grid.GetCell(targetX, targetY) != CellType.FallingBlock)
+                        return true;
+                }
+            }
         }
         return false;
     }
@@ -154,26 +173,13 @@ public class GameManager : MonoBehaviour
 
     private void UpdateGridVisuals()
     {
-        ClearFallingCells();
-        Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
-
-        foreach (Vector2Int offset in activeTetromino.blockOffsets)
+        // 1. Clear previous positions
+        foreach (Vector2Int pos in lastOccupiedCells)
         {
-            grid.SetCell(baseGridPos.x + offset.x, baseGridPos.y + offset.y, CellType.FallingBlock);
+            grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
         }
-    }
+        lastOccupiedCells.Clear();
 
-    private void ClearFallingCells()
-    {
-        for (int x = 0; x < grid.Width; x++)
-            for (int y = 0; y < grid.Height; y++)
-                if (grid.GetCell(x, y) == CellType.FallingBlock)
-                    grid.SetCell(x, y, CellType.Empty);
-    }
-
-    private void LockPiece()
-    {
-        isFastFalling = false;
         Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
 
         foreach (Vector2Int offset in activeTetromino.blockOffsets)
@@ -181,20 +187,64 @@ public class GameManager : MonoBehaviour
             int centerX = baseGridPos.x + offset.x;
             int centerY = baseGridPos.y + offset.y;
 
-            // "BURST" LOGIC: Fill a 4x4 area around each block center
-            // This creates 16 sand particles per Tetromino block!
+            // Draw a 3x3 block of pixels for each cell so it looks solid!
+            for (int x = -1; x <= 1; x++)
+            {
+                for (int y = -1; y <= 1; y++)
+                {
+                    int targetX = centerX + x;
+                    int targetY = centerY + y;
+
+                    if (grid.IsInsideGrid(targetX, targetY))
+                    {
+                        grid.SetCell(targetX, targetY, CellType.FallingBlock, activeTetromino.pieceColor);
+                        lastOccupiedCells.Add(new Vector2Int(targetX, targetY));
+                    }
+                }
+            }
+        }
+    }
+
+    private void ClearFallingCells()
+    {
+        // OPTIMIZED: Instead of looping through the whole grid, 
+        // we only clear the specific cells we stored in lastOccupiedCells
+        foreach (Vector2Int pos in lastOccupiedCells)
+        {
+            // Use transparent color for Empty cells
+            grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
+        }
+        lastOccupiedCells.Clear();
+    }
+
+    private void LockPiece()
+    {
+        isFastFalling = false;
+        Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
+
+        // Use a Color32 version of the piece color
+        Color32 sandColor = activeTetromino.pieceColor;
+
+        foreach (Vector2Int offset in activeTetromino.blockOffsets)
+        {
+            int centerX = baseGridPos.x + offset.x;
+            int centerY = baseGridPos.y + offset.y;
+
             for (int x = -2; x <= 2; x++)
             {
                 for (int y = -2; y <= 2; y++)
                 {
                     if (grid.IsInsideGrid(centerX + x, centerY + y))
                     {
-                        grid.SetCell(centerX + x, centerY + y, CellType.Sand);
+                        // PASS THE COLOR: Now the sand stays the same color as the block
+                        grid.SetCell(centerX + x, centerY + y, CellType.Sand, activeTetromino.pieceColor);
                     }
                 }
             }
         }
 
+        // Clear tracking list because the block is gone
+        lastOccupiedCells.Clear();
         Destroy(activeTetromino.gameObject);
         SpawnRandom();
     }

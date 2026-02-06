@@ -52,8 +52,16 @@ public class SandSimulation : MonoBehaviour
 
     void Move(int fromX, int fromY, int toX, int toY)
     {
-        grid.SetCell(toX, toY, CellType.Sand);
-        grid.SetCell(fromX, fromY, CellType.Empty);
+        // 1. Get the color of the sand before moving it
+        Color32 cellColor = grid.GetCellColor(fromX, fromY);
+
+        // 2. Set the new cell to Sand with that color
+        grid.SetCell(toX, toY, CellType.Sand, cellColor);
+
+        // 3. Set the old cell to Empty with a transparent color
+        grid.SetCell(fromX, fromY, CellType.Empty, new Color32(0, 0, 0, 0));
+
+        // 4. Mark as updated for the simulation logic
         grid.MarkUpdated(toX, toY);
     }
     #endregion

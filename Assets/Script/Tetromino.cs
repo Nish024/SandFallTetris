@@ -2,37 +2,41 @@
 
 public class Tetromino : MonoBehaviour
 {
-    [Header("Prototype Wall Limits")]
+    [Header("Manual Cell Setup")]
+    public GameObject[] cellObjects; // Drag your 9 child cells here
+    public bool canRotate = true;
+
+    [HideInInspector] public Vector2Int[] blockOffsets;
+    public Color32 pieceColor = Color.red;
+
     public float leftWallX = -1.7f;
     public float rightWallX = 1.7f;
 
-    [HideInInspector] public Vector2Int[] blockOffsets;
-
-    public void Awake()
+    private void Awake()
     {
-        // Automatically calculate offsets based on children you place in the editor
-        // This lets you visually design the shape!
-        CalculateOffsetsFromChildren();
-    }
+        // Convert the dragged GameObjects into grid offsets once at the start
+        blockOffsets = new Vector2Int[cellObjects.Length];
 
-    public void CalculateOffsetsFromChildren()
-    {
-        int childCount = transform.childCount;
-        blockOffsets = new Vector2Int[childCount];
-
-        for (int i = 0; i < childCount; i++)
+        for (int i = 0; i < cellObjects.Length; i++)
         {
-            Transform child = transform.GetChild(i);
-            // Round local position to nearest grid units
-            int x = Mathf.RoundToInt(child.localPosition.x / 0.1f); // Using your 0.1 CellSize
-            int y = Mathf.RoundToInt(child.localPosition.y / 0.1f);
+            // Calculate distance from the parent pivot in grid units (0.1)
+            int x = Mathf.RoundToInt(cellObjects[i].transform.localPosition.x / 0.1f);
+            int y = Mathf.RoundToInt(cellObjects[i].transform.localPosition.y / 0.1f);
             blockOffsets[i] = new Vector2Int(x, y);
+        }
+
+        // Disable the SpriteRenderers so they don't draw double!
+        SpriteRenderer[] childSprites = GetComponentsInChildren<SpriteRenderer>();
+        foreach (SpriteRenderer sr in childSprites)
+        {
+            sr.enabled = false;
         }
     }
 
     public void Rotate()
     {
-        // Rotate the math offsets
+        if (!canRotate) return; // Exit immediately if rotation is disabled
+
         for (int i = 0; i < blockOffsets.Length; i++)
         {
             int x = blockOffsets[i].x;
@@ -40,8 +44,6 @@ public class Tetromino : MonoBehaviour
             blockOffsets[i].x = -y;
             blockOffsets[i].y = x;
         }
-
-        // Rotate the visual children so they match
         transform.Rotate(0, 0, 90);
     }
 }
