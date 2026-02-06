@@ -26,8 +26,28 @@ public class TextureGridRenderer : MonoBehaviour
     // Call this at the end of GameManager's Update()
     public void UpdateTexture()
     {
-        // Get the pixel data directly from the GridManager
-        texture.SetPixels32(grid.GetColorData());
-        texture.Apply(); // Push to GPU
+        // We loop through every cell to decide exactly what the player sees
+        for (int x = 0; x < grid.Width; x++)
+        {
+            for (int y = 0; y < grid.Height; y++)
+            {
+                CellType type = grid.GetCell(x, y);
+
+                // If the cell is Empty, we force it to be transparent
+                // This hides any "ghost" colors left behind by the simulation
+                if (type == CellType.Empty)
+                {
+                    texture.SetPixel(x, y, new Color32(0, 0, 0, 0));
+                }
+                else
+                {
+                    // Otherwise, draw the actual sand color
+                    texture.SetPixel(x, y, grid.GetCellColor(x, y));
+                }
+            }
+        }
+
+        // After manually painting the pixels, push the changes to the GPU
+        texture.Apply();
     }
 }

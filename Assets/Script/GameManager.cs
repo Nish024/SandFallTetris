@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,6 +13,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private TextureGridRenderer textureRenderer;
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject[] tetrominoPrefabs;
+    [SerializeField] private LineDetector lineDetector;
 
 
     [Header("Movement Settings")]
@@ -245,8 +247,17 @@ public class GameManager : MonoBehaviour
 
         // Clear tracking list because the block is gone
         lastOccupiedCells.Clear();
+        // Trigger the path search using the color of the current piece
+        lineDetector.CheckForLines(activeTetromino.pieceColor);
+        StartCoroutine(WaitAndCheckLines(activeTetromino.pieceColor));
         Destroy(activeTetromino.gameObject);
         SpawnRandom();
+    }
+
+    private IEnumerator WaitAndCheckLines(Color32 color)
+    {
+        yield return new WaitForSeconds(0.05f); // Let it settle for 3 frames
+        lineDetector.CheckForLines(color);
     }
 
     public void SpawnRandom()

@@ -4,6 +4,7 @@ public enum CellType
     Empty,
     Sand,
     Solid,
-    FallingBlock
+    FallingBlock,
+    StaticFlash
 }
 
