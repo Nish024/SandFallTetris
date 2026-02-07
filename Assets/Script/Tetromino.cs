@@ -17,7 +17,7 @@ public class Tetromino : MonoBehaviour
     public float rightWallX = 1.7f;
 
     [HideInInspector] public Vector2Int[] blockOffsets;
-    private int rotationStep = 0;
+    //private int rotationStep = 0;
 
     private void Awake()
     {
@@ -33,29 +33,25 @@ public class Tetromino : MonoBehaviour
 
     public void Rotate()
     {
-        
         if (shapeType == ShapeType.NonRotatable) return;
 
-        rotationStep++;
+        // Get the current Z rotation
+        float currentZ = pivot.localEulerAngles.z;
+        float targetZ = 0;
 
-        switch (shapeType)
+        if (shapeType == ShapeType.Rectangle || shapeType == ShapeType.ZShape)
         {
-            case ShapeType.Rectangle:
-            case ShapeType.ZShape:
-                // Toggles specifically between 0 and 90 degrees
-                float angle2 = (rotationStep % 2 == 1) ? 90f : 0f;
-                pivot.localRotation = Quaternion.Euler(0, 0, angle2);
-                break;
-
-            case ShapeType.LShape:
-                // 4-state rotation in 90 degree increments
-                float angle4 = (rotationStep % 4) * 90f;
-                pivot.localRotation = Quaternion.Euler(0, 0, angle4);
-                break;
+            // Simple toggle logic
+            targetZ = (Mathf.Approximately(currentZ, 0f) || Mathf.Approximately(currentZ, 360f)) ? 90f : 0f;
+        }
+        else if (shapeType == ShapeType.LShape)
+        {
+            // Continuous 90-degree step
+            targetZ = (currentZ + 90f) % 360f;
         }
 
+        pivot.localRotation = Quaternion.Euler(0, 0, targetZ);
         UpdateGridOffsets();
-       
     }
 
     public void UpdateGridOffsets()
