@@ -1,49 +1,87 @@
-﻿using UnityEngine;
+﻿using System.Diagnostics;
+using UnityEngine;
+
+public enum ShapeType { Rectangle, ZShape, LShape, NonRotatable }
 
 public class Tetromino : MonoBehaviour
 {
-    [Header("Manual Cell Setup")]
-    public GameObject[] cellObjects; // Drag your 9 child cells here
-    public bool canRotate = true;
+    [Header("Piece Identity")]
+    public ShapeType shapeType;
+    public Color32 pieceColor = Color.yellow;
+
+    [Header("Rotation Reference")]
+    public Transform pivot; // Drag your Empty Parent Pivot here
+
+    [Header("Wall Boundaries")]
+    public float leftWallX = -2.2f;
+    public float rightWallX = 1.7f;
 
     [HideInInspector] public Vector2Int[] blockOffsets;
-    public Color32 pieceColor = Color.red;
-
-    public float leftWallX = -1.7f;
-    public float rightWallX = 1.7f;
+    private int rotationStep = 0;
 
     private void Awake()
     {
-        // Convert the dragged GameObjects into grid offsets once at the start
-        blockOffsets = new Vector2Int[cellObjects.Length];
-
-        for (int i = 0; i < cellObjects.Length; i++)
-        {
-            // Calculate distance from the parent pivot in grid units (0.1)
-            int x = Mathf.RoundToInt(cellObjects[i].transform.localPosition.x / 0.1f);
-            int y = Mathf.RoundToInt(cellObjects[i].transform.localPosition.y / 0.1f);
-            blockOffsets[i] = new Vector2Int(x, y);
-        }
-
-        // Disable the SpriteRenderers so they don't draw double!
+        // 1. Disable individual SpriteRenderers for the sand simulation logic
         SpriteRenderer[] childSprites = GetComponentsInChildren<SpriteRenderer>();
-        foreach (SpriteRenderer sr in childSprites)
-        {
-            sr.enabled = false;
-        }
+        foreach (SpriteRenderer sr in childSprites) sr.enabled = false;
+
+        // 2. Initial calculation of offsets before any movement
+        UpdateGridOffsets();
     }
+
+    private void OnMouseDown() => Rotate();
 
     public void Rotate()
     {
-        if (!canRotate) return; // Exit immediately if rotation is disabled
+        
+        if (shapeType == ShapeType.NonRotatable) return;
 
-        for (int i = 0; i < blockOffsets.Length; i++)
+        rotationStep++;
+
+        switch (shapeType)
         {
-            int x = blockOffsets[i].x;
-            int y = blockOffsets[i].y;
-            blockOffsets[i].x = -y;
-            blockOffsets[i].y = x;
+            case ShapeType.Rectangle:
+            case ShapeType.ZShape:
+                // Toggles specifically between 0 and 90 degrees
+                float angle2 = (rotationStep % 2 == 1) ? 90f : 0f;
+                pivot.localRotation = Quaternion.Euler(0, 0, angle2);
+                break;
+
+            case ShapeType.LShape:
+                // 4-state rotation in 90 degree increments
+                float angle4 = (rotationStep % 4) * 90f;
+                pivot.localRotation = Quaternion.Euler(0, 0, angle4);
+                break;
         }
-        transform.Rotate(0, 0, 90);
+
+        UpdateGridOffsets();
+       
+    }
+
+    public void UpdateGridOffsets()
+    {
+        if (pivot == null) return;
+
+        // 3. Automatically detect all child squares under the pivot
+        Transform[] children = pivot.GetComponentsInChildren<Transform>();
+
+        // Subtract 1 to ignore the pivot parent itself
+        blockOffsets = new Vector2Int[children.Length - 1];
+
+        int index = 0;
+        foreach (Transform child in children)
+        {
+            if (child == pivot) continue;
+
+            // 4. Calculate position relative to the root (Tetromino parent) 
+            // This ensures the grid math reflects the rotation
+            Vector3 relativePos = transform.InverseTransformPoint(child.position);
+
+            blockOffsets[index] = new Vector2Int(
+                Mathf.RoundToInt(relativePos.x / 0.1f),
+                Mathf.RoundToInt(relativePos.y / 0.1f)
+            );
+            index++;
+        }
     }
 }

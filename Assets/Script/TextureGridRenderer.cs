@@ -3,6 +3,8 @@ using UnityEngine.UI;
 
 public class TextureGridRenderer : MonoBehaviour
 {
+
+
     [SerializeField] private GridManager grid;
     [SerializeField] private RawImage displayImage; // Assign a UI RawImage here
 
