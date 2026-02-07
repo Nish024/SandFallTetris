@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using UnityEngine;
+﻿using UnityEngine;
 
 public enum ShapeType { Rectangle, ZShape, LShape, NonRotatable }
 
@@ -18,6 +17,7 @@ public class Tetromino : MonoBehaviour
 
     [HideInInspector] public Vector2Int[] blockOffsets;
     //private int rotationStep = 0;
+
 
     private void Awake()
     {

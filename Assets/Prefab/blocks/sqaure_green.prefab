@@ -580,7 +580,7 @@ MonoBehaviour:
     serializedVersion: 2
     rgba: 4280336707
   pivot: {fileID: 4768231350331017524}
-  leftWallX: -2.2
+  leftWallX: -3
   rightWallX: 1.7
   blockOffsets: []
 --- !u!1 &7203460385693041569

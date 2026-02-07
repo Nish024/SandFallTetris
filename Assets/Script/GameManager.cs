@@ -13,6 +13,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject[] tetrominoPrefabs;
     [SerializeField] private LineDetector lineDetector;
+    [SerializeField] private GameOverHandler gameOverHandler; // Drag your Handler here
+    [SerializeField] private Transform limitLine; // Drag your Line object here
 
     [Header("Movement Settings")]
     [SerializeField] private float gravitySpeed = 1.5f;
@@ -29,10 +31,18 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        if (Input.GetKeyDown(KeyCode.E))// Right-click for hard drop
+        {
+            print("plssss");
+      
+        }
+
         if (activeTetromino == null) return;
 
         HandleInput();
         ApplyGravity();
+
+        if (!this.enabled) return;
 
         // This existing line in your GameManager handles the smoothness
         activeTetromino.transform.position = Vector3.Lerp(
@@ -47,6 +57,8 @@ public class GameManager : MonoBehaviour
 
     private void HandleInput()
     {
+      
+
         if (Input.GetMouseButtonDown(0))
         {
             lastMousePos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
@@ -85,6 +97,34 @@ public class GameManager : MonoBehaviour
                 lastMousePos.x += steps * grid.CellSize;
             }
         }
+
+    }
+    public bool CheckCollisionForGameOver()
+    {
+        // If there is no active piece, we can't be game over
+        if (activeTetromino == null) return false;
+
+        // Check if the current position is colliding with sand or floor
+        return CheckCollision(activeTetromino.transform.position);
+    }
+    private void HardDrop()
+    {
+        Vector3 currentTestPos = targetWorldPos;
+
+        // Loop downwards until we find a collision
+        while (!CheckCollision(currentTestPos + Vector3.down * grid.CellSize))
+        {
+            currentTestPos += Vector3.down * grid.CellSize;
+
+            // Safety break to prevent infinite loops if the grid is broken
+            if (currentTestPos.y < -10f) break;
+        }
+
+        // Snap the target position to the floor we found
+        targetWorldPos = currentTestPos;
+
+        // Immediately lock the piece so the player can't move it after it hits
+        LockPiece();
     }
 
     private void ApplyGravity()
@@ -153,7 +193,7 @@ public class GameManager : MonoBehaviour
 
     public void RotateActiveTetromino()
     {
-        UnityEngine.Debug.Log("--- Attempting Rotation ---");
+       
 
         Quaternion originalRotation = activeTetromino.pivot.localRotation;
         Vector2Int[] originalOffsets = (Vector2Int[])activeTetromino.blockOffsets.Clone();
@@ -164,7 +204,7 @@ public class GameManager : MonoBehaviour
         // NEW LOGIC: Check if we are colliding OR if we are outside the wall boundaries
         if (CheckCollision(targetWorldPos) || IsOutsideWalls(targetWorldPos))
         {
-            UnityEngine.Debug.Log("Rotation blocked by wall or sand. Attempting Force Kicks...");
+            
 
             // Try pushing inward from both sides
             if (TryForceKick(new Vector3(-grid.CellSize, 0, 0))) return;
@@ -211,7 +251,7 @@ public class GameManager : MonoBehaviour
             // 4. IMPORTANT: Re-sync the Tetromino's grid data to this new world position
             activeTetromino.UpdateGridOffsets();
 
-            UnityEngine.Debug.Log($"SUCCESS: Kick applied to X: {targetWorldPos.x}");
+            
             return true;
         }
         return false;
@@ -254,12 +294,46 @@ public class GameManager : MonoBehaviour
         isFastFalling = false;
         Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
 
+        // --- 1. CHECK FOR GAME OVER ---
+        bool crossedLine = false;
+
+        foreach (Vector2Int offset in activeTetromino.blockOffsets)
+        {
+            Vector3 squarePos = activeTetromino.transform.TransformPoint(
+                 new Vector3(offset.x * 0.1f, offset.y * 0.1f, 0)
+            );
+
+            if (squarePos.y >= limitLine.position.y - 0.1f)
+            {
+                crossedLine = true;
+                break;
+            }
+        }
+
+        if (crossedLine)
+        {
+            // --- CRITICAL FIX: MANUALLY ERASE THE GHOST ---
+            // We must erase where the block WAS before we stop the game.
+            foreach (Vector2Int pos in lastOccupiedCells)
+            {
+                grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
+            }
+
+            // Force the texture to update NOW so the erase is visible
+            textureRenderer.UpdateTexture();
+
+            // Now trigger the Game Over sequence
+            gameOverHandler.ProcessGameOver(activeTetromino);
+            return;
+        }
+
+        // --- 2. NORMAL SAND CONVERSION (Only runs if we didn't lose) ---
         foreach (Vector2Int offset in activeTetromino.blockOffsets)
         {
             int centerX = baseGridPos.x + offset.x;
             int centerY = baseGridPos.y + offset.y;
 
-            // Convert to sand particles
+            // Your existing sand logic...
             for (int x = -2; x <= 2; x++)
             {
                 for (int y = -2; y <= 2; y++)

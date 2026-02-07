@@ -8,6 +8,11 @@ public class GridManager : MonoBehaviour
     [SerializeField] private int gridHeight = 73;
     [SerializeField] private float cellSize = 0.1f;
     [SerializeField] private Transform playfield;
+
+    [Header("Simulation Speed")]
+    [Range(0.01f, 0.2f)]
+    [SerializeField] private float sandTickRate = 0.05f; // Lower = Faster, Higher = Slower
+    private float timer;
     #endregion
 
     public Vector3 Origin => playfield != null ? playfield.position : transform.position;
@@ -30,6 +35,9 @@ public class GridManager : MonoBehaviour
     #endregion
 
     #region Unity Lifecycle
+
+    
+
     private void Awake()
     {
         InitializeGrid();

@@ -48,7 +48,7 @@ MonoBehaviour:
   shapeType: 0
   pieceColor:
     serializedVersion: 2
-    rgba: 4279225824
+    rgba: 4280336707
   pivot: {fileID: 5250125351788233321}
   leftWallX: -3
   rightWallX: 2
@@ -135,7 +135,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_Sprite: {fileID: 7482667652216324306, guid: e05df0b116e71d243b52068838a3daa4, type: 3}
-  m_Color: {r: 0.8784314, g: 0.8039216, b: 0.05882353, a: 1}
+  m_Color: {r: 0.2627451, g: 0.75686276, b: 0.1254902, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -304,7 +304,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_Sprite: {fileID: 7482667652216324306, guid: e05df0b116e71d243b52068838a3daa4, type: 3}
-  m_Color: {r: 0.8784314, g: 0.8039216, b: 0.05882353, a: 1}
+  m_Color: {r: 0.2627451, g: 0.75686276, b: 0.1254902, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -438,7 +438,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_Sprite: {fileID: 7482667652216324306, guid: e05df0b116e71d243b52068838a3daa4, type: 3}
-  m_Color: {r: 0.8784314, g: 0.8039216, b: 0.05882353, a: 1}
+  m_Color: {r: 0.2627451, g: 0.75686276, b: 0.1254902, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -572,7 +572,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_Sprite: {fileID: 7482667652216324306, guid: e05df0b116e71d243b52068838a3daa4, type: 3}
-  m_Color: {r: 0.8784314, g: 0.8039216, b: 0.05882353, a: 1}
+  m_Color: {r: 0.2627451, g: 0.75686276, b: 0.1254902, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
