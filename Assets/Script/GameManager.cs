@@ -13,8 +13,12 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject[] tetrominoPrefabs;
     [SerializeField] private LineDetector lineDetector;
-    [SerializeField] private GameOverHandler gameOverHandler; // Drag your Handler here
-    [SerializeField] private Transform limitLine; // Drag your Line object here
+    [SerializeField] private GameOverHandler gameOverHandler;
+    [SerializeField] private Transform limitLine;
+
+    [Header("UI References")]
+    public SpriteRenderer nextBlockPreview; 
+    private Color32 nextColor; 
 
     [Header("Movement Settings")]
     [SerializeField] private float gravitySpeed = 1.5f;
@@ -22,13 +26,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float horizontalSmoothness = 25f;
 
     [Header("Difficulty Color Lists")]
-    // Drag exactly 4 colors here (Red, Green, Blue, Yellow)
     public Color32[] easyColors;
-
-    // Drag exactly 5 colors here
     public Color32[] mediumColors;
-
-    // Drag exactly 6 colors here
     public Color32[] hardColors;
 
     [Header("Debug")]
@@ -42,14 +41,19 @@ public class GameManager : MonoBehaviour
     private bool isFastFalling = false;
 
     private void Awake() => Instance = this;
-    private void Start() => SpawnRandom();
-
+    private void Start()
+    {
+        nextColor = GetRandomColor();
+        UpdatePreviewUI();
+        SpawnRandom();
+    }
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.E))// Right-click for hard drop
+        if (Input.GetMouseButtonDown(1))// Right-click for hard drop
         {
             print("plssss");
-      
+            HardDrop();
+
         }
 
         if (activeTetromino == null) return;
@@ -377,41 +381,47 @@ public class GameManager : MonoBehaviour
         lineDetector.CheckForLines(color);
     }
 
-    public void SpawnRandom()
+    // Helper to keep code clean
+    private Color32 GetRandomColor()
     {
-        // 1. Determine Difficulty
+        // A. Determine Difficulty
         Difficulty currentDiff = GameSettings.CurrentDifficulty;
-        print("the current diff is " + currentDiff);
+        if (useDebugDifficulty) currentDiff = debugDifficulty;
 
-        // DEBUG OVERRIDE: Allows you to test inside the Game Scene!
-        if (useDebugDifficulty)
-        {
-            currentDiff = debugDifficulty;
-        }
-
-        // 2. Select the correct Color List based on difficulty
+        // B. Select the correct Color List
         Color32[] currentPalette;
-
         switch (currentDiff)
         {
-            case Difficulty.Easy:
-                currentPalette = easyColors;
-                break;
-            case Difficulty.Medium:
-                currentPalette = mediumColors;
-                break;
-            case Difficulty.Hard:
-                currentPalette = hardColors;
-                break;
-            default:
-                currentPalette = mediumColors;
-                break;
+            case Difficulty.Easy: currentPalette = easyColors; break;
+            case Difficulty.Medium: currentPalette = mediumColors; break;
+            case Difficulty.Hard: currentPalette = hardColors; break;
+            default: currentPalette = mediumColors; break;
         }
 
-        // 3. Pick a random color from THAT specific list
-        Color32 selectedColor = currentPalette[Random.Range(0, currentPalette.Length)];
+        // C. Return a random color from that list
+        return currentPalette[Random.Range(0, currentPalette.Length)];
+    }
 
-        // 4. Spawn and Apply
+    private void UpdatePreviewUI()
+    {
+        if (nextBlockPreview != null)
+        {
+            nextBlockPreview.color = nextColor;
+        }
+    }
+
+    public void SpawnRandom()
+    {
+        // 1. USE THE SAVED COLOR (Promote Next -> Current)
+        Color32 colorToSpawn = nextColor;
+
+        // 2. GENERATE THE *NEW* NEXT COLOR (For the future)
+        nextColor = GetRandomColor();
+
+        // 3. UPDATE THE UI (Show the new future color)
+        UpdatePreviewUI();
+
+        // 4. SPAWN THE BLOCK (Standard logic)
         int shapeIndex = Random.Range(0, tetrominoPrefabs.Length);
         Vector2Int gridSpawn = grid.WorldToGrid(spawnPoint.position);
         Vector3 snappedSpawn = grid.GridToWorld(gridSpawn.x, gridSpawn.y);
@@ -419,7 +429,9 @@ public class GameManager : MonoBehaviour
         GameObject go = Instantiate(tetrominoPrefabs[shapeIndex], snappedSpawn, Quaternion.identity);
         activeTetromino = go.GetComponent<Tetromino>();
 
-        activeTetromino.SetColor(selectedColor);
+        // Apply the color we promoted from "Next"
+        activeTetromino.SetColor(colorToSpawn);
+
         targetWorldPos = snappedSpawn;
     }
 }

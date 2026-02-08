@@ -7,15 +7,12 @@ public class Spawner : MonoBehaviour
     [Header("Settings")]
     public GameObject[] tetrominoPrefabs;
     public Transform spawnPoint;
-
     // Keep track of the active piece
     private Tetromino currentTetromino;
-
     void Awake()
     {
         Instance = this;
     }
-
     void Start()
     {
         // Give the GameManager a moment to initialize before spawning

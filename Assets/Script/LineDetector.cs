@@ -19,24 +19,29 @@ public class LineDetector : MonoBehaviour
 
         if (connectedPath.Count > 0)
         {
+            // --- NEW: ADD SCORE HERE ---
+            // We verify ScoreManager exists to prevent crashes if you forget to add it to the scene
+            if (ScoreManager.Instance != null)
+            {
+                ScoreManager.Instance.AddScoreForClearing(connectedPath.Count);
+            }
+            // ---------------------------
+
             // 1. THE SHATTER FLASH: Randomly decide pixel fate
             foreach (Vector2Int pos in connectedPath)
             {
                 float chance = Random.value;
-                //grid.SetCell(pos.x, pos.y, CellType.StaticFlash, new Color32(255, 255, 255, 255));
-
-                if (chance < 0.5f) // % turn white
+                if (chance < 0.5f)
                 {
                     grid.SetCell(pos.x, pos.y, CellType.StaticFlash, new Color32(255, 255, 255, 255));
                 }
-                else // 20% vanish instantly for that "noisy" look
+                else
                 {
                     grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
                 }
             }
             textureRenderer.UpdateTexture();
 
-            // Short pause for the flash to register with the player
             yield return new WaitForSeconds(0.1f);
 
             // 2. THE FINAL CLEAR
