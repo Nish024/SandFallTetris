@@ -10,7 +10,7 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private RectTransform rollerContent;
     [SerializeField] private TextMeshProUGUI[] difficultyTexts;
 
-    [SerializeField] private RawImage circleImage;
+    [SerializeField] private Image circleImage;
     [SerializeField] private Image playButtonImage;
     [SerializeField] private Image sliderFillImage;
 
@@ -20,21 +20,41 @@ public class MainMenuController : MonoBehaviour
     [Header("Wheel Settings")]
     public float animationSpeed = 5f;
     public float spacing = 120f; // Distance between items
-    public float rotationAngle = 60f; // How much they tilt (try 60 or 90)
+    public float rotationAngle = 60f;
 
     [Header("Colors")]
     public Color easyColor = Color.green;
     public Color mediumColor = new Color(1f, 0.64f, 0f);
     public Color hardColor = Color.red;
 
-    private float currentScrollValue; // The smooth floating value (0.0 to 2.0)
+    // --- MISSING VARIABLES ADDED HERE ---
+    private float currentScrollValue;
+    private float targetY;
+    private float itemHeight;
+    // ------------------------------------
 
     private void Start()
     {
-        // Initialize immediately
-        currentScrollValue = difficultySlider.value;
+        // 1. AUTO-CALIBRATE SPACING
+        // Calculate the height difference between the first two items
+        if (difficultyTexts.Length > 1)
+        {
+            float firstY = difficultyTexts[0].rectTransform.anchoredPosition.y;
+            float secondY = difficultyTexts[1].rectTransform.anchoredPosition.y;
+            itemHeight = Mathf.Abs(firstY - secondY);
+        }
+
+        // Safety check if calculation failed
+        if (itemHeight < 1f) itemHeight = 150f;
+
+        // 2. Initialize Logic
+        // We use RoundToInt so it snaps to the integer immediately
+        int startingDifficulty = (int)GameSettings.CurrentDifficulty;
+        difficultySlider.value = startingDifficulty;
+        currentScrollValue = startingDifficulty;
+
         UpdateWheel(currentScrollValue);
-        UpdateColors(difficultySlider.value);
+        UpdateColors(startingDifficulty);
 
         difficultySlider.onValueChanged.AddListener(OnSliderChanged);
     }
@@ -55,28 +75,21 @@ public class MainMenuController : MonoBehaviour
             RectTransform child = difficultyTexts[i].rectTransform;
 
             // Calculate "Distance" from the center selection
-            // If scrollPos is 0 (Easy) and i is 0 (Easy), dist is 0.
-            // If scrollPos is 0 (Easy) and i is 1 (Medium), dist is 1.
             float dist = i - scrollPos;
 
             // 1. POSITION Y
-            // Move up/down based on distance
-            // We multiply by -1 so "Higher" index (Medium) appears "Below" Easy
             float newY = dist * -spacing;
             child.anchoredPosition = new Vector2(0, newY);
 
-            // 2. ROTATION X (The Drum Effect)
-            // Rotate based on distance
+            // 2. ROTATION X
             float newAngle = dist * rotationAngle;
             child.localRotation = Quaternion.Euler(newAngle, 0, 0);
 
             // 3. FADE / SCALE
-            // If perfectly centered (dist 0), scale is 1. As it moves away, shrink it.
             float absDist = Mathf.Abs(dist);
             float scale = Mathf.Clamp(1f - (absDist * 0.3f), 0.5f, 1f);
             child.localScale = Vector3.one * scale;
 
-            // Fade alpha
             float alpha = Mathf.Clamp(1f - (absDist * 0.8f), 0.0f, 1f);
             Color c = difficultyTexts[i].color;
             c.a = alpha;
@@ -86,13 +99,16 @@ public class MainMenuController : MonoBehaviour
 
     private void OnSliderChanged(float value)
     {
-        GameSettings.CurrentDifficulty = (Difficulty)value;
+        // THE FIX: Round to Int so 0.6 becomes 1 (Medium)
+        GameSettings.CurrentDifficulty = (Difficulty)Mathf.RoundToInt(value);
+
         UpdateColors(value);
     }
 
     private void UpdateColors(float value)
     {
         Color targetColor = easyColor;
+        // Also round here for color switching
         int step = Mathf.RoundToInt(value);
 
         switch (step)

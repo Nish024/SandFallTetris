@@ -31,6 +31,17 @@ public class Tetromino : MonoBehaviour
 
     private void OnMouseDown() => Rotate();
 
+    public void SetColor(Color32 newColor)
+    {
+        this.pieceColor = newColor; // Update internal logic color
+
+        // Update visuals
+        SpriteRenderer[] sprites = GetComponentsInChildren<SpriteRenderer>();
+        foreach (SpriteRenderer sr in sprites)
+        {
+            sr.color = newColor;
+        }
+    }
     public void Rotate()
     {
         if (shapeType == ShapeType.NonRotatable) return;

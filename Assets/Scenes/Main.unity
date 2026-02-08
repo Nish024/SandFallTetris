@@ -1131,16 +1131,56 @@ MonoBehaviour:
   - {fileID: 3488818072402267584, guid: b5d481f3af66a40498b41d601e2bad76, type: 3}
   - {fileID: 3488818072402267584, guid: 77a4137e42a0adb4fb0fc9a2e814654e, type: 3}
   - {fileID: 3488818072402267584, guid: cf42d0746898ad247b94898418651d6a, type: 3}
-  - {fileID: 3488818072402267584, guid: 2d25151ddffb52a46a41fda22da6268a, type: 3}
-  - {fileID: 3488818072402267584, guid: c30eb9c0230296e4b9d4154ecdbdcb3a, type: 3}
-  - {fileID: 3488818072402267584, guid: b5d481f3af66a40498b41d601e2bad76, type: 3}
-  - {fileID: 3488818072402267584, guid: 77a4137e42a0adb4fb0fc9a2e814654e, type: 3}
+  - {fileID: 3488818072402267584, guid: 482e9a001606aec43a2a414d402cfea9, type: 3}
+  - {fileID: 3488818072402267584, guid: 8e11bb8951e9a864d90591f2d68b23e2, type: 3}
+  - {fileID: 3488818072402267584, guid: 2e97a3422a6596c44911c6e4ff1851cb, type: 3}
+  - {fileID: 3488818072402267584, guid: 62419b4621dc6e545be2f87e2b402a8c, type: 3}
+  - {fileID: 3488818072402267584, guid: 3ebceb6399de4dc44a01caa42f6b8e37, type: 3}
+  - {fileID: 3488818072402267584, guid: 8e8f714e48569814a87e74c05d27f37d, type: 3}
+  - {fileID: 3488818072402267584, guid: 7b831971067f8514ea6d8283afe2cbde, type: 3}
+  - {fileID: 3488818072402267584, guid: c1ef24bf43973574e90a085e78c3d59f, type: 3}
+  - {fileID: 3488818072402267584, guid: 8fe1be35c1a281b429fa908825268a99, type: 3}
   lineDetector: {fileID: 1016355528}
   gameOverHandler: {fileID: 1054659317}
   limitLine: {fileID: 1054659316}
   gravitySpeed: 1.5
   fastFallSpeed: 2
   horizontalSmoothness: 30
+  easyColors:
+  - serializedVersion: 2
+    rgba: 4280431332
+  - serializedVersion: 2
+    rgba: 4279225824
+  - serializedVersion: 2
+    rgba: 4287692961
+  - serializedVersion: 2
+    rgba: 4280336707
+  mediumColors:
+  - serializedVersion: 2
+    rgba: 4280431332
+  - serializedVersion: 2
+    rgba: 4279225824
+  - serializedVersion: 2
+    rgba: 4287692961
+  - serializedVersion: 2
+    rgba: 4280336707
+  - serializedVersion: 2
+    rgba: 4294149132
+  hardColors:
+  - serializedVersion: 2
+    rgba: 4280431332
+  - serializedVersion: 2
+    rgba: 4279225824
+  - serializedVersion: 2
+    rgba: 4287692961
+  - serializedVersion: 2
+    rgba: 4280336707
+  - serializedVersion: 2
+    rgba: 4294149132
+  - serializedVersion: 2
+    rgba: 4278229996
+  useDebugDifficulty: 0
+  debugDifficulty: 0
 --- !u!4 &553314392
 Transform:
   m_ObjectHideFlags: 0

@@ -21,6 +21,21 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float fastFallSpeed = 15f;
     [SerializeField] private float horizontalSmoothness = 25f;
 
+    [Header("Difficulty Color Lists")]
+    // Drag exactly 4 colors here (Red, Green, Blue, Yellow)
+    public Color32[] easyColors;
+
+    // Drag exactly 5 colors here
+    public Color32[] mediumColors;
+
+    // Drag exactly 6 colors here
+    public Color32[] hardColors;
+
+    [Header("Debug")]
+    // Check this to force a specific difficulty without going to Main Menu
+    public bool useDebugDifficulty = false;
+    public Difficulty debugDifficulty = Difficulty.Easy;
+
     private Tetromino activeTetromino;
     private Vector3 targetWorldPos;
     private Vector2 lastMousePos;
@@ -74,10 +89,14 @@ public class GameManager : MonoBehaviour
             {
                 RotateActiveTetromino();
             }
-            else if (lastMousePos.y - releasePos.y > 1.0f) // Swipe down
+            /*else if (lastMousePos.y - releasePos.y > 1.0f) // Swipe down
             {
                 isFastFalling = true;
-            }
+            }*/
+        }else if (Input.GetMouseButtonDown(1)) // Right-click for hard drop
+        {
+            print("right click");
+            HardDrop();
         }
 
         if (Input.GetMouseButton(0))
@@ -360,12 +379,47 @@ public class GameManager : MonoBehaviour
 
     public void SpawnRandom()
     {
-        int index = Random.Range(0, tetrominoPrefabs.Length);
+        // 1. Determine Difficulty
+        Difficulty currentDiff = GameSettings.CurrentDifficulty;
+        print("the current diff is " + currentDiff);
+
+        // DEBUG OVERRIDE: Allows you to test inside the Game Scene!
+        if (useDebugDifficulty)
+        {
+            currentDiff = debugDifficulty;
+        }
+
+        // 2. Select the correct Color List based on difficulty
+        Color32[] currentPalette;
+
+        switch (currentDiff)
+        {
+            case Difficulty.Easy:
+                currentPalette = easyColors;
+                break;
+            case Difficulty.Medium:
+                currentPalette = mediumColors;
+                break;
+            case Difficulty.Hard:
+                currentPalette = hardColors;
+                break;
+            default:
+                currentPalette = mediumColors;
+                break;
+        }
+
+        // 3. Pick a random color from THAT specific list
+        Color32 selectedColor = currentPalette[Random.Range(0, currentPalette.Length)];
+
+        // 4. Spawn and Apply
+        int shapeIndex = Random.Range(0, tetrominoPrefabs.Length);
         Vector2Int gridSpawn = grid.WorldToGrid(spawnPoint.position);
         Vector3 snappedSpawn = grid.GridToWorld(gridSpawn.x, gridSpawn.y);
 
-        GameObject go = Instantiate(tetrominoPrefabs[index], snappedSpawn, Quaternion.identity);
+        GameObject go = Instantiate(tetrominoPrefabs[shapeIndex], snappedSpawn, Quaternion.identity);
         activeTetromino = go.GetComponent<Tetromino>();
+
+        activeTetromino.SetColor(selectedColor);
         targetWorldPos = snappedSpawn;
     }
 }
