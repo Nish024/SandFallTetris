@@ -14,13 +14,34 @@ public class ScoreManager : MonoBehaviour
     public int mediumThreshold = 50;
     public int bigThreshold = 100;
 
-    private int currentScore = 0;
+    // 1. Keep the actual variable PRIVATE (so it shows in Inspector but is safe)
+    [SerializeField] private int currentScore = 0;
+
+    // 2. Add this PUBLIC "Getter" property
+    // This is what GameOverHandler will access: ScoreManager.Instance.Score
+    public int Score
+    {
+        get { return currentScore; }
+    }
 
     private void Awake()
     {
         // Set up the Singleton
-        if (Instance == null) Instance = this;
-        else Destroy(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    private void Start()
+    {
+        // Reset score on game start
+        currentScore = 0;
+        UpdateUI();
     }
 
     // Call this function whenever sand is destroyed!

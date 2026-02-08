@@ -46,18 +46,16 @@ public class Tetromino : MonoBehaviour
     {
         if (shapeType == ShapeType.NonRotatable) return;
 
-        // Get the current Z rotation
         float currentZ = pivot.localEulerAngles.z;
         float targetZ = 0;
 
         if (shapeType == ShapeType.Rectangle || shapeType == ShapeType.ZShape)
         {
-            // Simple toggle logic
+       
             targetZ = (Mathf.Approximately(currentZ, 0f) || Mathf.Approximately(currentZ, 360f)) ? 90f : 0f;
         }
         else if (shapeType == ShapeType.LShape)
         {
-            // Continuous 90-degree step
             targetZ = (currentZ + 90f) % 360f;
         }
 
@@ -69,10 +67,10 @@ public class Tetromino : MonoBehaviour
     {
         if (pivot == null) return;
 
-        // 3. Automatically detect all child squares under the pivot
+ 
         Transform[] children = pivot.GetComponentsInChildren<Transform>();
 
-        // Subtract 1 to ignore the pivot parent itself
+
         blockOffsets = new Vector2Int[children.Length - 1];
 
         int index = 0;
@@ -80,8 +78,6 @@ public class Tetromino : MonoBehaviour
         {
             if (child == pivot) continue;
 
-            // 4. Calculate position relative to the root (Tetromino parent) 
-            // This ensures the grid math reflects the rotation
             Vector3 relativePos = transform.InverseTransformPoint(child.position);
 
             blockOffsets[index] = new Vector2Int(

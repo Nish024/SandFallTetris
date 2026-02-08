@@ -1,24 +1,27 @@
 using UnityEngine;
+using UnityEngine.UI; // Needed for RawImage
 
 public class TiltController : MonoBehaviour
 {
     [Header("Settings")]
     public float smoothSpeed = 5f;
-    public float tiltAngle = 9f; // How far we rotate (e.g. 9 degrees)
+    public float tiltAngle = 9f;
+    public float cooldownTime = 5f; // 5 Seconds wait
 
-    // These should be your specific values from the Inspector
     [Header("Positions")]
     public Vector3 centerPos;
     public Vector3 leftPos;
     public Vector3 rightPos;
 
     [Header("Visuals")]
-    public UnityEngine.UI.RawImage leftArrow;
-    public UnityEngine.UI.RawImage rightArrow;
+    public RawImage leftArrow;
+    public RawImage rightArrow;
 
     // Internal state
     private float targetRotationZ = 0f;
     private Vector3 targetPosition;
+    private float currentCooldown = 0f;
+    private bool wasPressing = false; // Tracks if we were just holding a key
 
     void Start()
     {
@@ -27,41 +30,80 @@ public class TiltController : MonoBehaviour
 
     void Update()
     {
+        // 1. Handle Cooldown Timer
+        if (currentCooldown > 0)
+        {
+            currentCooldown -= Time.deltaTime;
+
+            // Visuals: Both DIM to show "Locked"
+            SetArrowAlpha(0.2f, 0.2f);
+
+            // Physics: Force return to center during cooldown
+            targetRotationZ = 0f;
+            targetPosition = centerPos;
+
+            // Update Physics Bias to 0 (Center)
+            SandSimulation.TiltBias = Mathf.Lerp(SandSimulation.TiltBias, 0f, Time.deltaTime * 5f);
+
+            // Apply movement and EXIT (Ignore Input)
+            ApplyTransform();
+            return;
+        }
+
+        // 2. Handle Input (Only if Cooldown is 0)
         HandleInput();
         ApplyTransform();
     }
 
     void HandleInput()
     {
-        // 1. Reset everything
-        targetRotationZ = 0f;
-        targetPosition = centerPos;
-        float sandBias = 0f; // 0 = Down, -1 = Left, +1 = Right
+        float sandBias = 0f;
 
-        // 2. Check Input
         if (Input.GetKey(KeyCode.A))
         {
-            targetRotationZ = tiltAngle;  // Positive Z = Rotate CCW (Left side down)
+            // TILT LEFT
+            targetRotationZ = tiltAngle;
             targetPosition = leftPos;
-            sandBias = -0.8f; // Strong push to LEFT
-            if (leftArrow) leftArrow.color = new Color(1, 1, 1, 1f);
+            sandBias = -0.8f;
+
+            // Visuals: Left Bright, Right Dim (Locked)
+            SetArrowAlpha(1f, 0.2f);
+
+            wasPressing = true;
         }
         else if (Input.GetKey(KeyCode.D))
         {
-            targetRotationZ = -tiltAngle; // Negative Z = Rotate CW (Right side down)
+            // TILT RIGHT
+            targetRotationZ = -tiltAngle;
             targetPosition = rightPos;
-            sandBias = 0.8f; // Strong push to RIGHT
-            if (rightArrow) rightArrow.color = new Color(1, 1, 1, 1f);
+            sandBias = 0.8f;
+
+            // Visuals: Right Bright, Left Dim (Locked)
+            SetArrowAlpha(0.2f, 1f);
+
+            wasPressing = true;
         }
         else
         {
-            // Dim arrows when not pressing
-            if (leftArrow) leftArrow.color = new Color(1, 1, 1, 0.2f);
-            if (rightArrow) rightArrow.color = new Color(1, 1, 1, 0.2f);
+            // NO INPUT (Released)
+            targetRotationZ = 0f;
+            targetPosition = centerPos;
+            sandBias = 0f;
+
+            // Did we JUST release the key? If so, START COOLDOWN.
+            if (wasPressing)
+            {
+                currentCooldown = cooldownTime;
+                wasPressing = false;
+            }
+            else
+            {
+                // Idle / Ready State: Both Bright (Available)
+                SetArrowAlpha(1f, 1f);
+            }
         }
 
-        // 3. Send data to SandSimulation (Static Variable)
-        // We use Lerp so the sand physics changes smoothly, not instantly
+        // Update Sand Physics
         SandSimulation.TiltBias = Mathf.Lerp(SandSimulation.TiltBias, sandBias, Time.deltaTime * 5f);
     }
 
@@ -73,5 +115,23 @@ public class TiltController : MonoBehaviour
 
         // Smooth Position
         transform.localPosition = Vector3.Lerp(transform.localPosition, targetPosition, Time.deltaTime * smoothSpeed);
+    }
+
+    // Helper to set opacity
+    void SetArrowAlpha(float leftAlpha, float rightAlpha)
+    {
+        if (leftArrow)
+        {
+            Color c = leftArrow.color;
+            c.a = leftAlpha;
+            leftArrow.color = c;
+        }
+
+        if (rightArrow)
+        {
+            Color c = rightArrow.color;
+            c.a = rightAlpha;
+            rightArrow.color = c;
+        }
     }
 }

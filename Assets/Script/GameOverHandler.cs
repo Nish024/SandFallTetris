@@ -1,45 +1,60 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using TMPro;
 
 public class GameOverHandler : MonoBehaviour
 {
-    [Header("UI References")]
+    [Header("UI Elements")]
     [SerializeField] private GameObject dimBackground;
     [SerializeField] private GameObject gameOverPanel;
+    [SerializeField] private TextMeshProUGUI finalScoreText;
+
+    [Header("Scene Objects")]
+    [SerializeField] private GameObject limitLineObject;
 
     public void ProcessGameOver(Tetromino offendingBlock)
     {
+        gameObject.SetActive(true);
         StartCoroutine(GameOverSequence(offendingBlock));
     }
 
     private IEnumerator GameOverSequence(Tetromino block)
     {
-        UnityEngine.Debug.Log("Game Over Sequence Started");
+        // 1. Stop the game loop
+        if (GameManager.Instance != null)
+            GameManager.Instance.enabled = false;
 
-        // 1. Stop Game Logic
-        GameManager.Instance.enabled = false;
-
-        // 2. NEW: Turn the LINE Red (All dashed parts)
-        SpriteRenderer[] lineParts = GetComponentsInChildren<SpriteRenderer>();
-        foreach (SpriteRenderer sr in lineParts)
+        // 2. Turn the Limit Line Red
+        if (limitLineObject != null)
         {
-            sr.color = Color.red;
+            SpriteRenderer[] lineRenderers = limitLineObject.GetComponentsInChildren<SpriteRenderer>();
+            foreach (SpriteRenderer sr in lineRenderers)
+            {
+                sr.color = Color.red;
+            }
         }
-        // 3. Make the Block Visible (but keep original color)
+
+        // 3. Show the block that caused the game over
         if (block != null)
         {
             SpriteRenderer[] blockSprites = block.GetComponentsInChildren<SpriteRenderer>();
             foreach (SpriteRenderer sr in blockSprites)
             {
-                sr.enabled = true; // Show the block
-                // sr.color = Color.red; // REMOVED: Keep original color
+                sr.enabled = true;
             }
         }
 
         // 4. Dramatic Pause
         yield return new WaitForSeconds(2f);
 
-        // 5. Show UI
+        // 5. Update and Show Score
+        if (ScoreManager.Instance != null && finalScoreText != null)
+        {
+            finalScoreText.text = ScoreManager.Instance.Score.ToString();
+        }
+
+        // 6. Reveal UI
         if (dimBackground != null) dimBackground.SetActive(true);
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
     }
@@ -47,8 +62,12 @@ public class GameOverHandler : MonoBehaviour
     public void RestartGame()
     {
         Time.timeScale = 1f;
-        UnityEngine.SceneManagement.SceneManager.LoadScene(
-            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name
-        );
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    public void ReturnToMainMenu()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene("MainMenu");
     }
 }

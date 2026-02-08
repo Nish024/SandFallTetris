@@ -3,37 +3,33 @@ using UnityEngine;
 public class SandSimulation : MonoBehaviour
 {
     public GridManager grid;
+    public TextureGridRenderer textureRenderer;
 
-    // Global variable that TiltController writes to
     public static float TiltBias = 0f;
 
     [Header("Speed Settings")]
-    // Lower number = Faster (0.02f is fast)
-    // Higher number = Slower (0.1f is slow)
     public float tickRate = 0.08f;
 
     private float timer;
 
-    void Update()
+    private void Update()
     {
-        // ACCUMULATE TIME
         timer += Time.deltaTime;
 
-        // ONLY RUN IF ENOUGH TIME HAS PASSED
         if (timer >= tickRate)
         {
             Simulate();
-            timer = 0f; // Reset timer
+            timer = 0f;
         }
     }
 
-    void Simulate()
+    private void Simulate()
     {
         grid.ClearUpdateFlags();
+        bool hasMoved = false;
 
         for (int y = 0; y < grid.Height; y++)
         {
-            // Randomize scan direction to prevent bias
             bool scanLeftRight = Random.value > 0.5f;
             int startX = scanLeftRight ? 0 : grid.Width - 1;
             int endX = scanLeftRight ? grid.Width : -1;
@@ -44,19 +40,22 @@ public class SandSimulation : MonoBehaviour
                 if (grid.GetCell(x, y) != CellType.Sand) continue;
                 if (grid.WasUpdated(x, y)) continue;
 
-                ApplyPhysics(x, y);
+                if (ApplyPhysics(x, y))
+                    hasMoved = true;
             }
         }
+
+        // Only redraw when something changed
+        if (hasMoved && textureRenderer != null)
+            textureRenderer.UpdateTexture();
     }
 
-    void ApplyPhysics(int x, int y)
+    private bool ApplyPhysics(int x, int y)
     {
         float bias = TiltBias;
         bool preferLeft = false;
         bool preferRight = false;
 
-        // DETERMINE SLIDE PREFERENCE
-        // We reduced the sensitivity slightly so it feels heavier
         if (bias < -0.3f) preferLeft = true;
         else if (bias > 0.3f) preferRight = true;
         else
@@ -65,45 +64,37 @@ public class SandSimulation : MonoBehaviour
             preferRight = !preferLeft;
         }
 
-        // 1. TRY DOWN (Gravity)
+        // Down
         if (grid.IsEmpty(x, y - 1))
         {
             Move(x, y, x, y - 1);
-            return;
+            return true;
         }
 
-        // 2. TRY DIAGONAL (Avalanche)
+        // Diagonal
         bool canDownLeft = grid.IsEmpty(x - 1, y - 1);
         bool canDownRight = grid.IsEmpty(x + 1, y - 1);
 
-        if (preferLeft && canDownLeft)
-        {
-            Move(x, y, x - 1, y - 1);
-            return;
-        }
-        else if (preferRight && canDownRight)
-        {
-            Move(x, y, x + 1, y - 1);
-            return;
-        }
+        if (preferLeft && canDownLeft) { Move(x, y, x - 1, y - 1); return true; }
+        if (preferRight && canDownRight) { Move(x, y, x + 1, y - 1); return true; }
 
-        // If preferred direction failed, try the other one
-        if (canDownLeft) { Move(x, y, x - 1, y - 1); return; }
-        if (canDownRight) { Move(x, y, x + 1, y - 1); return; }
+        if (canDownLeft) { Move(x, y, x - 1, y - 1); return true; }
+        if (canDownRight) { Move(x, y, x + 1, y - 1); return true; }
 
-        // 3. SURFACE SLIDE (Sideways)
-        // Only slide sideways if the tilt is VERY strong (heavy friction)
+        // Side slide when strongly tilted
         if (Mathf.Abs(bias) > 0.6f)
         {
             bool canSlideLeft = grid.IsEmpty(x - 1, y);
             bool canSlideRight = grid.IsEmpty(x + 1, y);
 
-            if (preferLeft && canSlideLeft) Move(x, y, x - 1, y);
-            else if (preferRight && canSlideRight) Move(x, y, x + 1, y);
+            if (preferLeft && canSlideLeft) { Move(x, y, x - 1, y); return true; }
+            if (preferRight && canSlideRight) { Move(x, y, x + 1, y); return true; }
         }
+
+        return false;
     }
 
-    void Move(int x1, int y1, int x2, int y2)
+    private void Move(int x1, int y1, int x2, int y2)
     {
         if (!grid.IsInsideGrid(x2, y2)) return;
 
