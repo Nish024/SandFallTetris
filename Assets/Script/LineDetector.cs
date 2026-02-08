@@ -7,7 +7,6 @@ public class LineDetector : MonoBehaviour
     [SerializeField] private GridManager grid;
     [SerializeField] private TextureGridRenderer textureRenderer;
 
-    // This is called from GameManager.LockPiece()
     public void CheckForLines(Color32 targetColor)
     {
         StartCoroutine(LineDetectionRoutine(targetColor));
@@ -15,36 +14,31 @@ public class LineDetector : MonoBehaviour
 
     private IEnumerator LineDetectionRoutine(Color32 targetColor)
     {
+        // 1. Find ONLY the paths that actually cross from Left to Right
         HashSet<Vector2Int> connectedPath = FindConnectedPath(targetColor);
 
         if (connectedPath.Count > 0)
         {
-            // --- NEW: ADD SCORE HERE ---
-            // We verify ScoreManager exists to prevent crashes if you forget to add it to the scene
+            // --- SCORE LOGIC ---
             if (ScoreManager.Instance != null)
             {
                 ScoreManager.Instance.AddScoreForClearing(connectedPath.Count);
             }
-            // ---------------------------
 
-            // 1. THE SHATTER FLASH: Randomly decide pixel fate
+            // 2. THE SHATTER FLASH (Visuals)
             foreach (Vector2Int pos in connectedPath)
             {
                 float chance = Random.value;
                 if (chance < 0.5f)
-                {
                     grid.SetCell(pos.x, pos.y, CellType.StaticFlash, new Color32(255, 255, 255, 255));
-                }
                 else
-                {
                     grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
-                }
             }
             textureRenderer.UpdateTexture();
 
             yield return new WaitForSeconds(0.1f);
 
-            // 2. THE FINAL CLEAR
+            // 3. FINAL CLEAR
             foreach (Vector2Int pos in connectedPath)
             {
                 grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
@@ -57,38 +51,55 @@ public class LineDetector : MonoBehaviour
 
     private HashSet<Vector2Int> FindConnectedPath(Color32 target)
     {
-        HashSet<Vector2Int> visited = new HashSet<Vector2Int>();
-        Queue<Vector2Int> queue = new Queue<Vector2Int>();
-        List<Vector2Int> allConnected = new List<Vector2Int>();
+        HashSet<Vector2Int> pixelsToClear = new HashSet<Vector2Int>();
+        HashSet<Vector2Int> globalVisited = new HashSet<Vector2Int>();
 
-        // 1. START ZONE: Check the first 2 columns (x=0 and x=1)
-        // This handles cases where sand is 1 pixel away from the absolute edge
+        // We only start searching from the LEFT WALL (x=0 and x=1)
         for (int x = 0; x <= 1; x++)
         {
             for (int y = 0; y < grid.Height; y++)
             {
-                if (ColorsMatch(grid.GetCellColor(x, y), target))
+                Vector2Int startPos = new Vector2Int(x, y);
+
+                // If this pixel matches color AND hasn't been part of a previous blob check
+                if (grid.IsInsideGrid(x, y) &&
+                    !globalVisited.Contains(startPos) &&
+                    ColorsMatch(grid.GetCellColor(x, y), target))
                 {
-                    Vector2Int start = new Vector2Int(x, y);
-                    if (!visited.Contains(start))
+                    // Analyze this specific disconnected "island"
+                    var result = AnalyzeIsland(startPos, target, globalVisited);
+
+                    // Only clear this island if IT specifically reached the right side
+                    if (result.reachedRight)
                     {
-                        queue.Enqueue(start);
-                        visited.Add(start);
+                        pixelsToClear.UnionWith(result.islandPixels);
                     }
                 }
             }
         }
 
+        return pixelsToClear;
+    }
+
+    // Helper function to Flood Fill a single blob
+    private (HashSet<Vector2Int> islandPixels, bool reachedRight) AnalyzeIsland(Vector2Int start, Color32 target, HashSet<Vector2Int> globalVisited)
+    {
+        HashSet<Vector2Int> island = new HashSet<Vector2Int>();
+        Queue<Vector2Int> queue = new Queue<Vector2Int>();
         bool reachedRight = false;
+
+        queue.Enqueue(start);
+        globalVisited.Add(start); // Mark globally so we don't process this blob again
+        island.Add(start);
+
         while (queue.Count > 0)
         {
             Vector2Int current = queue.Dequeue();
-            allConnected.Add(current);
 
-            // 2. WIN CONDITION: Check if we are within 2 pixels of the right wall
+            // WIN CONDITION: Did this blob touch the Right Wall?
             if (current.x >= grid.Width - 2) reachedRight = true;
 
-            // 3. 8-WAY SEARCH: Include diagonals so thin lines don't break
+            // 8-Way Search
             for (int dx = -1; dx <= 1; dx++)
             {
                 for (int dy = -1; dy <= 1; dy++)
@@ -96,26 +107,26 @@ public class LineDetector : MonoBehaviour
                     if (dx == 0 && dy == 0) continue;
 
                     Vector2Int nb = new Vector2Int(current.x + dx, current.y + dy);
-                    if (grid.IsInsideGrid(nb.x, nb.y) && !visited.Contains(nb))
+
+                    if (grid.IsInsideGrid(nb.x, nb.y) && !globalVisited.Contains(nb))
                     {
                         if (ColorsMatch(grid.GetCellColor(nb.x, nb.y), target))
                         {
-                            visited.Add(nb);
+                            globalVisited.Add(nb); // Mark globally
+                            island.Add(nb);        // Add to local island
                             queue.Enqueue(nb);
                         }
                     }
                 }
             }
         }
-        return reachedRight ? new HashSet<Vector2Int>(allConnected) : new HashSet<Vector2Int>();
+
+        return (island, reachedRight);
     }
 
     private bool ColorsMatch(Color32 a, Color32 b)
     {
-        // If it's transparent, it's definitely not a match
         if (a.a == 0 || b.a == 0) return false;
-
-        // Check if the colors are almost identical
         return Mathf.Abs(a.r - b.r) < 5 &&
                Mathf.Abs(a.g - b.g) < 5 &&
                Mathf.Abs(a.b - b.b) < 5;

@@ -4,15 +4,27 @@ public class SandSimulation : MonoBehaviour
 {
     public GridManager grid;
 
-    [Header("Simulation Settings")]
-    [Range(0f, 1f)]
-    public float spreadChance = 0.3f;
-
+    // Global variable that TiltController writes to
     public static float TiltBias = 0f;
+
+    [Header("Speed Settings")]
+    // Lower number = Faster (0.02f is fast)
+    // Higher number = Slower (0.1f is slow)
+    public float tickRate = 0.08f;
+
+    private float timer;
 
     void Update()
     {
-        Simulate();
+        // ACCUMULATE TIME
+        timer += Time.deltaTime;
+
+        // ONLY RUN IF ENOUGH TIME HAS PASSED
+        if (timer >= tickRate)
+        {
+            Simulate();
+            timer = 0f; // Reset timer
+        }
     }
 
     void Simulate()
@@ -32,55 +44,72 @@ public class SandSimulation : MonoBehaviour
                 if (grid.GetCell(x, y) != CellType.Sand) continue;
                 if (grid.WasUpdated(x, y)) continue;
 
-                TryMoveSand(x, y);
+                ApplyPhysics(x, y);
             }
         }
     }
 
-    void TryMoveSand(int x, int y)
+    void ApplyPhysics(int x, int y)
     {
-        // 1. GRAVITY (Down)
+        float bias = TiltBias;
+        bool preferLeft = false;
+        bool preferRight = false;
+
+        // DETERMINE SLIDE PREFERENCE
+        // We reduced the sensitivity slightly so it feels heavier
+        if (bias < -0.3f) preferLeft = true;
+        else if (bias > 0.3f) preferRight = true;
+        else
+        {
+            preferLeft = Random.value > 0.5f;
+            preferRight = !preferLeft;
+        }
+
+        // 1. TRY DOWN (Gravity)
         if (grid.IsEmpty(x, y - 1))
         {
             Move(x, y, x, y - 1);
             return;
         }
 
-        // 2. TILT BIAS CALCULATION
-        // If TiltBias is -0.5 (Left), we force a slide to the left.
-        float bias = TiltBias;
+        // 2. TRY DIAGONAL (Avalanche)
+        bool canDownLeft = grid.IsEmpty(x - 1, y - 1);
+        bool canDownRight = grid.IsEmpty(x + 1, y - 1);
 
-        // Make it slippery! If tilted, ignore friction almost entirely.
-        float currentSpread = (Mathf.Abs(bias) > 0.1f) ? 0.95f : spreadChance;
-
-        if (Random.value > currentSpread) return;
-
-        // 3. DETERMINE SLIDE DIRECTION
-        // If Bias is Negative (Left), tryLeftFirst becomes ALWAYS true
-        bool tryLeftFirst = (bias < -0.1f) ? true :
-                            (bias > 0.1f) ? false :
-                            (Random.value > 0.5f);
-
-        bool canGoLeft = grid.IsEmpty(x - 1, y - 1);
-        bool canGoRight = grid.IsEmpty(x + 1, y - 1);
-
-        if (tryLeftFirst)
+        if (preferLeft && canDownLeft)
         {
-            if (canGoLeft) Move(x, y, x - 1, y - 1);
-            else if (canGoRight) Move(x, y, x + 1, y - 1); // Fallback
+            Move(x, y, x - 1, y - 1);
+            return;
         }
-        else
+        else if (preferRight && canDownRight)
         {
-            if (canGoRight) Move(x, y, x + 1, y - 1);
-            else if (canGoLeft) Move(x, y, x - 1, y - 1); // Fallback
+            Move(x, y, x + 1, y - 1);
+            return;
+        }
+
+        // If preferred direction failed, try the other one
+        if (canDownLeft) { Move(x, y, x - 1, y - 1); return; }
+        if (canDownRight) { Move(x, y, x + 1, y - 1); return; }
+
+        // 3. SURFACE SLIDE (Sideways)
+        // Only slide sideways if the tilt is VERY strong (heavy friction)
+        if (Mathf.Abs(bias) > 0.6f)
+        {
+            bool canSlideLeft = grid.IsEmpty(x - 1, y);
+            bool canSlideRight = grid.IsEmpty(x + 1, y);
+
+            if (preferLeft && canSlideLeft) Move(x, y, x - 1, y);
+            else if (preferRight && canSlideRight) Move(x, y, x + 1, y);
         }
     }
 
-    void Move(int fromX, int fromY, int toX, int toY)
+    void Move(int x1, int y1, int x2, int y2)
     {
-        Color32 cellColor = grid.GetCellColor(fromX, fromY);
-        grid.SetCell(toX, toY, CellType.Sand, cellColor);
-        grid.SetCell(fromX, fromY, CellType.Empty, new Color32(0, 0, 0, 0));
-        grid.MarkUpdated(toX, toY);
+        if (!grid.IsInsideGrid(x2, y2)) return;
+
+        Color32 c = grid.GetCellColor(x1, y1);
+        grid.SetCell(x2, y2, CellType.Sand, c);
+        grid.SetCell(x1, y1, CellType.Empty, new Color32(0, 0, 0, 0));
+        grid.MarkUpdated(x2, y2);
     }
 }

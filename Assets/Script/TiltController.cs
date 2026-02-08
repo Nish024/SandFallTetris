@@ -2,111 +2,76 @@ using UnityEngine;
 
 public class TiltController : MonoBehaviour
 {
-    [Header("Configuration")]
-    public float smoothSpeed = 5f; 
+    [Header("Settings")]
+    public float smoothSpeed = 5f;
+    public float tiltAngle = 9f; // How far we rotate (e.g. 9 degrees)
 
-    [Header("Positions (Copy from Inspector)")]
+    // These should be your specific values from the Inspector
+    [Header("Positions")]
     public Vector3 centerPos;
-    public Vector3 leftPos;  
-    public Vector3 rightPos; 
+    public Vector3 leftPos;
+    public Vector3 rightPos;
 
-    [Header("Rotations (in Degrees)")]
-    public Vector3 centerRot = Vector3.zero;
-    public Vector3 leftRot = new Vector3(0, 0, 9);
-    public Vector3 rightRot = new Vector3(0, 0, 351);
+    [Header("Visuals")]
+    public UnityEngine.UI.RawImage leftArrow;
+    public UnityEngine.UI.RawImage rightArrow;
 
-    [Header("Cooldown Settings")]
-    public float tiltCooldown = 3.0f; // 3 Seconds wait
-    public UnityEngine.UI.RawImage leftArrowVisual;  // Drag your UI Arrow here
-    public UnityEngine.UI.RawImage rightArrowVisual; // Drag your UI Arrow here
+    // Internal state
+    private float targetRotationZ = 0f;
+    private Vector3 targetPosition;
 
-    private float lastTiltTime = -99f; // Time when we released the key
-
-    // Internal targets
-    private Vector3 targetPos;
-    private Quaternion targetRot;
-    private float targetBias = 0f; 
-
-    private void Start()
+    void Start()
     {
-        // Start at Center
-        targetPos = centerPos;
-        targetRot = Quaternion.Euler(centerRot);
+        targetPosition = centerPos;
     }
 
-    private void Update()
+    void Update()
     {
         HandleInput();
-        ApplyMovement();
-        UpdatePhysics();
+        ApplyTransform();
     }
 
-    private void HandleInput()
+    void HandleInput()
     {
-        // 1. CHECK COOLDOWN
-        float timeSinceLastTilt = Time.time - lastTiltTime;
-        bool onCooldown = timeSinceLastTilt < tiltCooldown;
+        // 1. Reset everything
+        targetRotationZ = 0f;
+        targetPosition = centerPos;
+        float sandBias = 0f; // 0 = Down, -1 = Left, +1 = Right
 
-        // Update UI transparency based on cooldown
-        float alpha = onCooldown ? 0.5f : 1.0f;
-        if (leftArrowVisual) SetAlpha(leftArrowVisual, alpha);
-        if (rightArrowVisual) SetAlpha(rightArrowVisual, alpha);
-
-        // If cooling down, force center and RETURN
-        if (onCooldown)
-        {
-            targetPos = centerPos;
-            targetRot = Quaternion.Euler(centerRot);
-            targetBias = 0f;
-            return;
-        }
-
-        // 2. NORMAL INPUT
+        // 2. Check Input
         if (Input.GetKey(KeyCode.A))
         {
-            targetPos = leftPos;
-            targetRot = Quaternion.Euler(leftRot);
-            targetBias = -0.5f;
+            targetRotationZ = tiltAngle;  // Positive Z = Rotate CCW (Left side down)
+            targetPosition = leftPos;
+            sandBias = -0.8f; // Strong push to LEFT
+            if (leftArrow) leftArrow.color = new Color(1, 1, 1, 1f);
         }
         else if (Input.GetKey(KeyCode.D))
         {
-            targetPos = rightPos;
-            targetRot = Quaternion.Euler(rightRot);
-            targetBias = 0.5f;
+            targetRotationZ = -tiltAngle; // Negative Z = Rotate CW (Right side down)
+            targetPosition = rightPos;
+            sandBias = 0.8f; // Strong push to RIGHT
+            if (rightArrow) rightArrow.color = new Color(1, 1, 1, 1f);
         }
         else
         {
-            // If we WERE pressing a key last frame, but not anymore, start the timer!
-            if (targetBias != 0f)
-            {
-                lastTiltTime = Time.time; // Start the 3-second timer NOW
-            }
-
-            targetPos = centerPos;
-            targetRot = Quaternion.Euler(centerRot);
-            targetBias = 0f;
+            // Dim arrows when not pressing
+            if (leftArrow) leftArrow.color = new Color(1, 1, 1, 0.2f);
+            if (rightArrow) rightArrow.color = new Color(1, 1, 1, 0.2f);
         }
-    }
-    private void SetAlpha(UnityEngine.UI.RawImage img, float a)
-    {
-        Color c = img.color;
-        c.a = a;
-        img.color = c;
+
+        // 3. Send data to SandSimulation (Static Variable)
+        // We use Lerp so the sand physics changes smoothly, not instantly
+        SandSimulation.TiltBias = Mathf.Lerp(SandSimulation.TiltBias, sandBias, Time.deltaTime * 5f);
     }
 
-    private void ApplyMovement()
+    void ApplyTransform()
     {
-        // Smoothly move Position
-        transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * smoothSpeed);
-
-        // Smoothly rotate Rotation
+        // Smooth Rotation
+        Quaternion targetRot = Quaternion.Euler(0, 0, targetRotationZ);
         transform.localRotation = Quaternion.Lerp(transform.localRotation, targetRot, Time.deltaTime * smoothSpeed);
-    }
 
-    private void UpdatePhysics()
-    {
-        // Smoothly update the Sand Bias so physics doesn't snap instantly
-        // We access the static variable we created earlier in SandSimulation
-        SandSimulation.TiltBias = Mathf.Lerp(SandSimulation.TiltBias, targetBias, Time.deltaTime * smoothSpeed);
+        // Smooth Position
+        transform.localPosition = Vector3.Lerp(transform.localPosition, targetPosition, Time.deltaTime * smoothSpeed);
     }
 }
