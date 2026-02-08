@@ -11,7 +11,7 @@ public class GridManager : MonoBehaviour
 
     [Header("Simulation Speed")]
     [Range(0.01f, 0.2f)]
-    [SerializeField] private float sandTickRate = 0.05f; // Lower = Faster, Higher = Slower
+    //[SerializeField] private float sandTickRate = 0.05f; // Lower = Faster, Higher = Slower
     private float timer;
     #endregion
 
