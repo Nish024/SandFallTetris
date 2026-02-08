@@ -132,14 +132,20 @@ public class GameManager : MonoBehaviour
         {
             currentTestPos += Vector3.down * grid.CellSize;
 
-            // Safety break to prevent infinite loops if the grid is broken
-            if (currentTestPos.y < -10f) break;
+            // Safety break
+            if (currentTestPos.y < -20f) break;
         }
 
-        // Snap the target position to the floor we found
+        // 1. Set the logical target
         targetWorldPos = currentTestPos;
 
-        // Immediately lock the piece so the player can't move it after it hits
+        // 2. CRITICAL FIX: Teleport the visual object IMMEDIATELY
+        activeTetromino.transform.position = targetWorldPos;
+
+        // 3. Force the grid to update its "ghost" visual to the bottom too
+        UpdateGridVisuals();
+
+        // 4. Now it's safe to lock (Game Over check will see it at the bottom!)
         LockPiece();
     }
 
