@@ -127,8 +127,9 @@ public class GridManager : MonoBehaviour
     #region Coordinate Conversion
     public Vector3 GridToWorld(int x, int y)
     {
-        Vector3 origin = playfield.position;
-        return origin + new Vector3(x * cellSize, y * cellSize, 0f);
+        // This converts local grid coordinates to rotated world coordinates
+        Vector3 localPos = new Vector3(x * CellSize, y * CellSize, 0);
+        return transform.TransformPoint(localPos);
     }
 
     public Vector2Int WorldToGrid(Vector3 worldPos)
@@ -154,22 +155,26 @@ public class GridManager : MonoBehaviour
 
     private void DrawGridLines()
     {
-        Gizmos.color = new Color(1f, 1f, 1f, 0.1f);
+        // Only draw if we have a valid height/width
+        if (Height == 0 || Width == 0) return;
 
-        for (int x = 0; x <= gridWidth; x++)
+        Gizmos.color = Color.white;
+
+        // Draw Vertical Lines
+        for (int x = 0; x <= Width; x++)
         {
-            Gizmos.DrawLine(
-                GridToWorld(x, 0),
-                GridToWorld(x, gridHeight)
-            );
+            // We use GridToWorld so the lines respect the rotation!
+            Vector3 start = GridToWorld(x, 0);
+            Vector3 end = GridToWorld(x, Height);
+            Gizmos.DrawLine(start, end);
         }
 
-        for (int y = 0; y <= gridHeight; y++)
+        // Draw Horizontal Lines
+        for (int y = 0; y <= Height; y++)
         {
-            Gizmos.DrawLine(
-                GridToWorld(0, y),
-                GridToWorld(gridWidth, y)
-            );
+            Vector3 start = GridToWorld(0, y);
+            Vector3 end = GridToWorld(Width, y);
+            Gizmos.DrawLine(start, end);
         }
     }
 

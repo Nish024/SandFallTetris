@@ -1143,6 +1143,7 @@ MonoBehaviour:
   lineDetector: {fileID: 1016355528}
   gameOverHandler: {fileID: 1054659317}
   limitLine: {fileID: 1054659316}
+  nextBlockPreview: {fileID: 155718777}
   gravitySpeed: 1.5
   fastFallSpeed: 2
   horizontalSmoothness: 30
@@ -2602,7 +2603,7 @@ Transform:
   m_GameObject: {fileID: 1054659313}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.02964592, y: 1.2112947, z: -1.5236969}
+  m_LocalPosition: {x: -0.02964592, y: 1.44, z: -1.5236969}
   m_LocalScale: {x: 3.891047, y: 0.25667506, z: 0.90132004}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3790,7 +3791,7 @@ Transform:
   m_GameObject: {fileID: 2133574638}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.55, y: 1.8801838, z: 0.058364}
+  m_LocalPosition: {x: -0.55, y: 2.24, z: 0.058364}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

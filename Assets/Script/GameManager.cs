@@ -49,13 +49,6 @@ public class GameManager : MonoBehaviour
     }
     private void Update()
     {
-        if (Input.GetMouseButtonDown(1))// Right-click for hard drop
-        {
-            print("plssss");
-            HardDrop();
-
-        }
-
         if (activeTetromino == null) return;
 
         HandleInput();

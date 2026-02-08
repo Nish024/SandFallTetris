@@ -1060,7 +1060,7 @@ MonoBehaviour:
   - {fileID: 1728501555}
   - {fileID: 795503773}
   - {fileID: 1322191271}
-  circleImage: {fileID: 0}
+  circleImage: {fileID: 2010603627}
   playButtonImage: {fileID: 1163878162}
   sliderFillImage: {fileID: 455080646}
   gameSceneName: Main

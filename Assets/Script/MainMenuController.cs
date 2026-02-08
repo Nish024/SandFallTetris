@@ -10,7 +10,7 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private RectTransform rollerContent;
     [SerializeField] private TextMeshProUGUI[] difficultyTexts;
 
-    [SerializeField] private Image circleImage;
+    [SerializeField] private RawImage circleImage;
     [SerializeField] private Image playButtonImage;
     [SerializeField] private Image sliderFillImage;
 
