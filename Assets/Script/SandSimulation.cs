@@ -2,33 +2,32 @@ using UnityEngine;
 
 public class SandSimulation : MonoBehaviour
 {
-    #region References
     public GridManager grid;
-    #endregion
 
-    #region Settings
     [Header("Simulation Settings")]
     [Range(0f, 1f)]
-    [Tooltip("Higher value = Faster spreading (Water-like). Lower value = Steeper piles.")]
-    public float spreadChance = 0.3f; // Try 0.3 for steep piles, 0.8 for flat piles
-    #endregion
+    public float spreadChance = 0.3f;
 
-    #region Unity Lifecycle
+    public static float TiltBias = 0f;
+
     void Update()
     {
         Simulate();
     }
-    #endregion
 
-    #region Simulation Logic
     void Simulate()
     {
         grid.ClearUpdateFlags();
 
-        // Iterate from Bottom to Top to prevent a pixel from falling through the whole screen in one frame
         for (int y = 0; y < grid.Height; y++)
         {
-            for (int x = 0; x < grid.Width; x++)
+            // Randomize scan direction to prevent bias
+            bool scanLeftRight = Random.value > 0.5f;
+            int startX = scanLeftRight ? 0 : grid.Width - 1;
+            int endX = scanLeftRight ? grid.Width : -1;
+            int stepX = scanLeftRight ? 1 : -1;
+
+            for (int x = startX; x != endX; x += stepX)
             {
                 if (grid.GetCell(x, y) != CellType.Sand) continue;
                 if (grid.WasUpdated(x, y)) continue;
@@ -40,40 +39,40 @@ public class SandSimulation : MonoBehaviour
 
     void TryMoveSand(int x, int y)
     {
-        // 1. VERTICAL FALL (GRAVITY)
-        // We always check this first. If it can fall down, it does so immediately.
-        // This ensures falling is fast and responsive.
+        // 1. GRAVITY (Down)
         if (grid.IsEmpty(x, y - 1))
         {
             Move(x, y, x, y - 1);
             return;
         }
 
-        // 2. FRICTION CHECK (The Pro-Tip!)
-        // If we can't fall down, we roll a dice. 
-        // If the roll fails, we simply RETURN and do nothing this frame.
-        // This keeps the sand stacked in a pile instead of sliding down immediately.
-        if (Random.value > spreadChance) return;
+        // 2. TILT BIAS CALCULATION
+        // If TiltBias is -0.5 (Left), we force a slide to the left.
+        float bias = TiltBias;
 
+        // Make it slippery! If tilted, ignore friction almost entirely.
+        float currentSpread = (Mathf.Abs(bias) > 0.1f) ? 0.95f : spreadChance;
 
-        // 3. DIAGONAL SPREAD (SLOWER)
-        // If we passed the random check, now we try to slide.
+        if (Random.value > currentSpread) return;
+
+        // 3. DETERMINE SLIDE DIRECTION
+        // If Bias is Negative (Left), tryLeftFirst becomes ALWAYS true
+        bool tryLeftFirst = (bias < -0.1f) ? true :
+                            (bias > 0.1f) ? false :
+                            (Random.value > 0.5f);
+
         bool canGoLeft = grid.IsEmpty(x - 1, y - 1);
         bool canGoRight = grid.IsEmpty(x + 1, y - 1);
 
-        if (canGoLeft && canGoRight)
+        if (tryLeftFirst)
         {
-            // Pick a random side so piles don't lean to the left
-            if (Random.value > 0.5f) Move(x, y, x - 1, y - 1);
-            else Move(x, y, x + 1, y - 1);
+            if (canGoLeft) Move(x, y, x - 1, y - 1);
+            else if (canGoRight) Move(x, y, x + 1, y - 1); // Fallback
         }
-        else if (canGoLeft)
+        else
         {
-            Move(x, y, x - 1, y - 1);
-        }
-        else if (canGoRight)
-        {
-            Move(x, y, x + 1, y - 1);
+            if (canGoRight) Move(x, y, x + 1, y - 1);
+            else if (canGoLeft) Move(x, y, x - 1, y - 1); // Fallback
         }
     }
 
@@ -84,5 +83,4 @@ public class SandSimulation : MonoBehaviour
         grid.SetCell(fromX, fromY, CellType.Empty, new Color32(0, 0, 0, 0));
         grid.MarkUpdated(toX, toY);
     }
-    #endregion
 }

@@ -10,20 +10,32 @@ public class GameManager : MonoBehaviour
     [Header("References")]
     [SerializeField] private GridManager grid;
     [SerializeField] private TextureGridRenderer textureRenderer;
-    [SerializeField] private Transform spawnPoint;
+    //[SerializeField] private Transform spawnPoint;
     [SerializeField] private GameObject[] tetrominoPrefabs;
     [SerializeField] private LineDetector lineDetector;
     [SerializeField] private GameOverHandler gameOverHandler;
     [SerializeField] private Transform limitLine;
 
+    [SerializeField] private Transform blockParent;
+    private float spawnTime; // Tracks exactly when the block was born
+
     [Header("UI References")]
-    public SpriteRenderer nextBlockPreview; 
-    private Color32 nextColor; 
+    public SpriteRenderer nextBlockPreview;
 
     [Header("Movement Settings")]
     [SerializeField] private float gravitySpeed = 1.5f;
     [SerializeField] private float fastFallSpeed = 15f;
     [SerializeField] private float horizontalSmoothness = 25f;
+
+    [Header("Spawn Settings")]
+    [SerializeField] private int spawnRowOffset = 10;
+
+    // NEW: Allows you to nudge the spawn Left (-) or Right (+)
+    [SerializeField] private int spawnColumnOffset = -5;
+
+    // --- MISSING VARIABLES 2 & 3: Hard Drop Settings ---
+    [SerializeField] private float hardDropSpeed = 40f;
+    private bool isHardDropping = false;
 
     [Header("Difficulty Color Lists")]
     public Color32[] easyColors;
@@ -31,7 +43,6 @@ public class GameManager : MonoBehaviour
     public Color32[] hardColors;
 
     [Header("Debug")]
-    // Check this to force a specific difficulty without going to Main Menu
     public bool useDebugDifficulty = false;
     public Difficulty debugDifficulty = Difficulty.Easy;
 
@@ -39,14 +50,18 @@ public class GameManager : MonoBehaviour
     private Vector3 targetWorldPos;
     private Vector2 lastMousePos;
     private bool isFastFalling = false;
+    private Color32 nextColor;
 
     private void Awake() => Instance = this;
+
     private void Start()
     {
+        // Initialize Next Color
         nextColor = GetRandomColor();
         UpdatePreviewUI();
         SpawnRandom();
     }
+
     private void Update()
     {
         if (activeTetromino == null) return;
@@ -56,7 +71,7 @@ public class GameManager : MonoBehaviour
 
         if (!this.enabled) return;
 
-        // This existing line in your GameManager handles the smoothness
+        // Smooth movement
         activeTetromino.transform.position = Vector3.Lerp(
             activeTetromino.transform.position,
             targetWorldPos,
@@ -69,7 +84,8 @@ public class GameManager : MonoBehaviour
 
     private void HandleInput()
     {
-      
+        // DISABLE INPUT during Hard Drop to prevent glitching
+        if (isHardDropping) return;
 
         if (Input.GetMouseButtonDown(0))
         {
@@ -86,13 +102,9 @@ public class GameManager : MonoBehaviour
             {
                 RotateActiveTetromino();
             }
-            /*else if (lastMousePos.y - releasePos.y > 1.0f) // Swipe down
-            {
-                isFastFalling = true;
-            }*/
-        }else if (Input.GetMouseButtonDown(1)) // Right-click for hard drop
+        }
+        else if (Input.GetMouseButtonDown(1)) // Right-click
         {
-            print("right click");
             HardDrop();
         }
 
@@ -113,63 +125,56 @@ public class GameManager : MonoBehaviour
                 lastMousePos.x += steps * grid.CellSize;
             }
         }
-
     }
-    public bool CheckCollisionForGameOver()
-    {
-        // If there is no active piece, we can't be game over
-        if (activeTetromino == null) return false;
 
-        // Check if the current position is colliding with sand or floor
-        return CheckCollision(activeTetromino.transform.position);
-    }
     private void HardDrop()
     {
-        Vector3 currentTestPos = targetWorldPos;
-
-        // Loop downwards until we find a collision
-        while (!CheckCollision(currentTestPos + Vector3.down * grid.CellSize))
-        {
-            currentTestPos += Vector3.down * grid.CellSize;
-
-            // Safety break
-            if (currentTestPos.y < -20f) break;
-        }
-
-        // 1. Set the logical target
-        targetWorldPos = currentTestPos;
-
-        // 2. CRITICAL FIX: Teleport the visual object IMMEDIATELY
-        activeTetromino.transform.position = targetWorldPos;
-
-        // 3. Force the grid to update its "ghost" visual to the bottom too
-        UpdateGridVisuals();
-
-        // 4. Now it's safe to lock (Game Over check will see it at the bottom!)
-        LockPiece();
+        // Just flip the switch for turbo speed!
+        isHardDropping = true;
     }
 
     private void ApplyGravity()
     {
-        float speed = isFastFalling ? fastFallSpeed : gravitySpeed;
-        Vector3 nextPos = targetWorldPos + Vector3.down * speed * Time.deltaTime;
+        float currentSpeed = gravitySpeed;
+        if (isHardDropping) currentSpeed = hardDropSpeed;
+        else if (isFastFalling) currentSpeed = fastFallSpeed;
+
+        // Calculate Gravity Direction (Relative to rotation)
+        Vector3 gravityDir = (blockParent != null) ? -blockParent.up : Vector3.down;
+        Vector3 nextPos = targetWorldPos + gravityDir * currentSpeed * Time.deltaTime;
 
         if (CheckCollision(nextPos))
         {
+            // --- THE FIX: SPAWN IMMUNITY ---
+            // If the block is less than 0.5 seconds old, DO NOT LOCK IT.
+            // This prevents the "Infinite Spawn Loop" at the top of the screen.
+            if (Time.time < spawnTime + 0.5f)
+            {
+                // Just return! Do nothing. 
+                // The block will stay alive and try to fall again next frame.
+                return;
+            }
+
+            // If it is old enough, proceed to Lock logic
             LockPiece();
         }
         else
         {
+            // No collision? Move normally.
             targetWorldPos = nextPos;
         }
     }
 
     private void TryMove(Vector2Int direction)
     {
-        Vector3 nextPos = targetWorldPos + new Vector3(direction.x * grid.CellSize, 0, 0);
+        // Calculate move direction relative to rotation
+        Vector3 moveDir3D = (blockParent != null) ? blockParent.right * direction.x : Vector3.right * direction.x;
+        Vector3 nextPos = targetWorldPos + moveDir3D * grid.CellSize;
 
-        // Wall Boundaries from the new Tetromino script
-        if (nextPos.x < activeTetromino.leftWallX || nextPos.x > activeTetromino.rightWallX)
+        // --- NEW BOUNDARY CHECK ---
+        // Instead of asking the Tetromino, we ask the Grid!
+        // We simulate the move and check if every block would still be inside the grid.
+        if (!IsInsideGrid(nextPos))
             return;
 
         if (!CheckCollision(nextPos))
@@ -178,18 +183,28 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    public void SetActiveTetromino(Tetromino newPiece)
+    // Helper function to check boundaries
+    private bool IsInsideGrid(Vector3 worldPos)
     {
-        activeTetromino = newPiece;
-        targetWorldPos = spawnPoint.position;
-        isFastFalling = false;
+        Vector2Int baseGridPos = grid.WorldToGrid(worldPos);
+
+        foreach (Vector2Int offset in activeTetromino.blockOffsets)
+        {
+            int targetX = baseGridPos.x + offset.x;
+            int targetY = baseGridPos.y + offset.y;
+
+            // Check Left/Right/Bottom walls
+            // We allow Top (targetY >= Height) because blocks spawn at the top
+            if (targetX < 0 || targetX >= grid.Width || targetY < 0)
+                return false;
+        }
+        return true;
     }
 
     private bool CheckCollision(Vector3 worldPos)
     {
         Vector2Int baseGridPos = grid.WorldToGrid(worldPos);
 
-        // Using the pivot-calculated blockOffsets
         foreach (Vector2Int offset in activeTetromino.blockOffsets)
         {
             int centerX = baseGridPos.x + offset.x;
@@ -202,8 +217,17 @@ public class GameManager : MonoBehaviour
                     int targetX = centerX + x;
                     int targetY = centerY + y;
 
-                    if (targetX < 0 || targetX >= grid.Width || targetY < 0) return true;
+                    // 1. WALLS: Check Left, Right, and Bottom
+                    // If x is out of bounds OR y is below zero -> COLLISION
+                    if (targetX < 0 || targetX >= grid.Width || targetY < 0)
+                        return true;
 
+                    // 2. SKY: This is the fix!
+                    // If targetY is above the grid height, it is Empty Sky. Ignore it.
+                    if (targetY >= grid.Height)
+                        continue;
+
+                    // 3. BLOCKS: Only check grid content if we are actually inside the grid
                     if (grid.GetCell(targetX, targetY) != CellType.Empty &&
                         grid.GetCell(targetX, targetY) != CellType.FallingBlock)
                         return true;
@@ -213,70 +237,153 @@ public class GameManager : MonoBehaviour
         return false;
     }
 
-    public void RotateActiveTetromino()
+    private void LockPiece()
     {
-       
+        // Reset flags
+        isFastFalling = false;
+        isHardDropping = false;
 
-        Quaternion originalRotation = activeTetromino.pivot.localRotation;
-        Vector2Int[] originalOffsets = (Vector2Int[])activeTetromino.blockOffsets.Clone();
-        Vector3 originalPos = targetWorldPos;
+        Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
 
-        activeTetromino.Rotate();
+        bool crossedLine = false;
+        bool touchingSand = false;
 
-        // NEW LOGIC: Check if we are colliding OR if we are outside the wall boundaries
-        if (CheckCollision(targetWorldPos) || IsOutsideWalls(targetWorldPos))
-        {
-            
-
-            // Try pushing inward from both sides
-            if (TryForceKick(new Vector3(-grid.CellSize, 0, 0))) return;
-            if (TryForceKick(new Vector3(-grid.CellSize * 9, 0, 0))) return;
-            if (TryForceKick(new Vector3(-grid.CellSize * 10, 0, 0))) return;
-
-            if (TryForceKick(new Vector3(grid.CellSize, 0, 0))) return;
-            if (TryForceKick(new Vector3(grid.CellSize * 9, 0, 0))) return;
-            if (TryForceKick(new Vector3(grid.CellSize * 10, 0, 0))) return;
-
-            UnityEngine.Debug.LogWarning("All kicks failed. Reverting.");
-            activeTetromino.pivot.localRotation = originalRotation;
-            activeTetromino.blockOffsets = originalOffsets;
-            targetWorldPos = originalPos;
-        }
-    }
-
-    // Helper function to detect if the piece is physically past the boundary
-    private bool IsOutsideWalls(Vector3 pos)
-    {
+        // --- STEP 1: CHECK LIMIT LINE & SAND ---
         foreach (Vector2Int offset in activeTetromino.blockOffsets)
         {
-            float worldX = pos.x + (offset.x * grid.CellSize);
-            if (worldX < activeTetromino.leftWallX || worldX > activeTetromino.rightWallX)
-                return true;
+            // A. Check if we are physically above the Limit Line
+            Vector3 squarePos = activeTetromino.transform.TransformPoint(
+                 new Vector3(offset.x * 0.1f, offset.y * 0.1f, 0)
+            );
+
+            // Use Local Space to ignore rotation (Simple & Accurate)
+            Vector3 localPos = limitLine.InverseTransformPoint(squarePos);
+
+            if (localPos.y >= 0)
+            {
+                crossedLine = true;
+            }
+
+            // B. Check if we are actually sitting on a PILE (Sand or Floor)
+            // We look 1 cell down to see what we landed on.
+            int checkX = baseGridPos.x + offset.x;
+            int checkY = baseGridPos.y + offset.y - 1;
+
+            if (grid.IsInsideGrid(checkX, checkY))
+            {
+                // If we are touching Sand or another Block, we are truly stuck.
+                if (grid.GetCell(checkX, checkY) == CellType.Sand ||
+                    grid.GetCell(checkX, checkY) == CellType.StaticFlash)
+                {
+                    touchingSand = true;
+                }
+            }
+            // Note: We don't check collision with walls here. 
+            // Touching a wall high up is SAFE. Touching a sand pile high up is DEAD.
         }
-        return false;
+
+        // --- STEP 2: VERDICT ---
+        // Game Over ONLY if we are High Up AND Sitting on a Pile.
+        // This allows you to rotate and slide against walls without instantly dying!
+        if (crossedLine && touchingSand)
+        {
+            // Clean up visuals
+            foreach (Vector2Int pos in lastOccupiedCells)
+            {
+                grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
+            }
+            textureRenderer.UpdateTexture();
+
+            // Trigger Game Over
+            gameOverHandler.ProcessGameOver(activeTetromino);
+            return;
+        }
+
+        // --- STEP 3: CONVERT TO SAND (Normal Gameplay) ---
+        foreach (Vector2Int offset in activeTetromino.blockOffsets)
+        {
+            int centerX = baseGridPos.x + offset.x;
+            int centerY = baseGridPos.y + offset.y;
+
+            for (int x = -2; x <= 2; x++)
+            {
+                for (int y = -2; y <= 2; y++)
+                {
+                    if (grid.IsInsideGrid(centerX + x, centerY + y))
+                    {
+                        grid.SetCell(centerX + x, centerY + y, CellType.Sand, activeTetromino.pieceColor);
+                    }
+                }
+            }
+        }
+
+        lastOccupiedCells.Clear();
+
+        // Safety check before running Coroutine (prevents crash if Line is disabled)
+        if (lineDetector != null && lineDetector.gameObject.activeInHierarchy)
+        {
+            StartCoroutine(WaitAndCheckLines(activeTetromino.pieceColor));
+        }
+
+        Destroy(activeTetromino.gameObject);
+        SpawnRandom();
     }
 
-    private bool TryForceKick(Vector3 shift)
+    private IEnumerator WaitAndCheckLines(Color32 color)
     {
-        // 1. Calculate the new test position
-        Vector3 testPos = targetWorldPos + shift;
+        yield return new WaitForSeconds(0.1f);
+        lineDetector.CheckForLines(color);
+    }
 
-        // 2. TEMPORARILY ignore walls for the math check
-        // We only care if we are landing inside actual SAND
-        if (!CheckCollision(testPos))
+    public void SpawnRandom()
+    {
+        Color32 colorToSpawn = nextColor;
+        nextColor = GetRandomColor();
+        UpdatePreviewUI();
+
+        int shapeIndex = Random.Range(0, tetrominoPrefabs.Length);
+
+        GameObject go = Instantiate(tetrominoPrefabs[shapeIndex], blockParent);
+        go.transform.localRotation = Quaternion.identity;
+
+        // --- UPDATED POSITION LOGIC ---
+        // 1. Calculate Center X + Your Manual Offset
+        int safeX = (grid.Width / 2) + spawnColumnOffset;
+
+        // 2. Calculate Top Y - Your Safety Buffer
+        int safeY = grid.Height - spawnRowOffset;
+
+        Vector3 snappedSpawn = grid.GridToWorld(safeX, safeY);
+        // -------------------------------
+
+        go.transform.position = snappedSpawn;
+
+        activeTetromino = go.GetComponent<Tetromino>();
+        activeTetromino.SetColor(colorToSpawn);
+        targetWorldPos = snappedSpawn;
+
+        spawnTime = Time.time;
+    }
+
+    private Color32 GetRandomColor()
+    {
+        Difficulty currentDiff = GameSettings.CurrentDifficulty;
+        if (useDebugDifficulty) currentDiff = debugDifficulty;
+
+        Color32[] currentPalette;
+        switch (currentDiff)
         {
-            // 3. HARD CLAMP: Force the position to be within your wall boundaries
-            // This ensures the kick never puts you outside the container
-            float clampedX = Mathf.Clamp(testPos.x, activeTetromino.leftWallX, activeTetromino.rightWallX);
-            targetWorldPos = new Vector3(clampedX, testPos.y, testPos.z);
-
-            // 4. IMPORTANT: Re-sync the Tetromino's grid data to this new world position
-            activeTetromino.UpdateGridOffsets();
-
-            
-            return true;
+            case Difficulty.Easy: currentPalette = easyColors; break;
+            case Difficulty.Medium: currentPalette = mediumColors; break;
+            case Difficulty.Hard: currentPalette = hardColors; break;
+            default: currentPalette = mediumColors; break;
         }
-        return false;
+        return currentPalette[Random.Range(0, currentPalette.Length)];
+    }
+
+    private void UpdatePreviewUI()
+    {
+        if (nextBlockPreview != null) nextBlockPreview.color = nextColor;
     }
 
     private void UpdateGridVisuals()
@@ -311,126 +418,9 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void LockPiece()
+    public void RotateActiveTetromino()
     {
-        isFastFalling = false;
-        Vector2Int baseGridPos = grid.WorldToGrid(targetWorldPos);
-
-        // --- 1. CHECK FOR GAME OVER ---
-        bool crossedLine = false;
-
-        foreach (Vector2Int offset in activeTetromino.blockOffsets)
-        {
-            Vector3 squarePos = activeTetromino.transform.TransformPoint(
-                 new Vector3(offset.x * 0.1f, offset.y * 0.1f, 0)
-            );
-
-            if (squarePos.y >= limitLine.position.y - 0.1f)
-            {
-                crossedLine = true;
-                break;
-            }
-        }
-
-        if (crossedLine)
-        {
-            // --- CRITICAL FIX: MANUALLY ERASE THE GHOST ---
-            // We must erase where the block WAS before we stop the game.
-            foreach (Vector2Int pos in lastOccupiedCells)
-            {
-                grid.SetCell(pos.x, pos.y, CellType.Empty, new Color32(0, 0, 0, 0));
-            }
-
-            // Force the texture to update NOW so the erase is visible
-            textureRenderer.UpdateTexture();
-
-            // Now trigger the Game Over sequence
-            gameOverHandler.ProcessGameOver(activeTetromino);
-            return;
-        }
-
-        // --- 2. NORMAL SAND CONVERSION (Only runs if we didn't lose) ---
-        foreach (Vector2Int offset in activeTetromino.blockOffsets)
-        {
-            int centerX = baseGridPos.x + offset.x;
-            int centerY = baseGridPos.y + offset.y;
-
-            // Your existing sand logic...
-            for (int x = -2; x <= 2; x++)
-            {
-                for (int y = -2; y <= 2; y++)
-                {
-                    if (grid.IsInsideGrid(centerX + x, centerY + y))
-                    {
-                        grid.SetCell(centerX + x, centerY + y, CellType.Sand, activeTetromino.pieceColor);
-                    }
-                }
-            }
-        }
-
-        lastOccupiedCells.Clear();
-        StartCoroutine(WaitAndCheckLines(activeTetromino.pieceColor));
-        Destroy(activeTetromino.gameObject);
-        SpawnRandom();
-    }
-
-    private IEnumerator WaitAndCheckLines(Color32 color)
-    {
-        yield return new WaitForSeconds(0.1f);
-        lineDetector.CheckForLines(color);
-    }
-
-    // Helper to keep code clean
-    private Color32 GetRandomColor()
-    {
-        // A. Determine Difficulty
-        Difficulty currentDiff = GameSettings.CurrentDifficulty;
-        if (useDebugDifficulty) currentDiff = debugDifficulty;
-
-        // B. Select the correct Color List
-        Color32[] currentPalette;
-        switch (currentDiff)
-        {
-            case Difficulty.Easy: currentPalette = easyColors; break;
-            case Difficulty.Medium: currentPalette = mediumColors; break;
-            case Difficulty.Hard: currentPalette = hardColors; break;
-            default: currentPalette = mediumColors; break;
-        }
-
-        // C. Return a random color from that list
-        return currentPalette[Random.Range(0, currentPalette.Length)];
-    }
-
-    private void UpdatePreviewUI()
-    {
-        if (nextBlockPreview != null)
-        {
-            nextBlockPreview.color = nextColor;
-        }
-    }
-
-    public void SpawnRandom()
-    {
-        // 1. USE THE SAVED COLOR (Promote Next -> Current)
-        Color32 colorToSpawn = nextColor;
-
-        // 2. GENERATE THE *NEW* NEXT COLOR (For the future)
-        nextColor = GetRandomColor();
-
-        // 3. UPDATE THE UI (Show the new future color)
-        UpdatePreviewUI();
-
-        // 4. SPAWN THE BLOCK (Standard logic)
-        int shapeIndex = Random.Range(0, tetrominoPrefabs.Length);
-        Vector2Int gridSpawn = grid.WorldToGrid(spawnPoint.position);
-        Vector3 snappedSpawn = grid.GridToWorld(gridSpawn.x, gridSpawn.y);
-
-        GameObject go = Instantiate(tetrominoPrefabs[shapeIndex], snappedSpawn, Quaternion.identity);
-        activeTetromino = go.GetComponent<Tetromino>();
-
-        // Apply the color we promoted from "Next"
-        activeTetromino.SetColor(colorToSpawn);
-
-        targetWorldPos = snappedSpawn;
+        if (activeTetromino != null) activeTetromino.Rotate();
+        // You can add wall-kick logic here if needed, but basic rotation is fine for now
     }
 }

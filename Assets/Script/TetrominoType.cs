@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum TetrominoType{
+/*public enum TetrominoType{
     Square,
     Rectangle
-}
+}*/
